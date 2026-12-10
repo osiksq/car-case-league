@@ -6,6 +6,8 @@ import {
 import { casePrice, cases, drawCaseReward, type CaseId } from './cases';
 import { cooldownRemainingMs, economy, gameClockNow, gameClockStartedAt } from './economy';
 import { simulateRace, type RacePhase, type RaceResult } from './race';
+import { createRandom } from './random';
+import { isUpgradeTarget, upgradeChance, upgradeHistoryLimit, upgradeUnlock, type UpgradeResult } from './upgrader';
 
 export type { RaceResult } from './race';
 
@@ -37,6 +39,8 @@ export interface GameState {
   pendingCase: string | null;
   pendingCaseType?: CaseId;
   pendingRace: RaceResult | null;
+  pendingUpgrade?: UpgradeResult | null;
+  upgradeHistory?: UpgradeResult[];
 }
 
 function createTiming(): EconomyTiming {
@@ -59,6 +63,7 @@ export function createGame(): GameState {
 }
 
 function requireIdle(state: GameState): void {
+  if (state.pendingUpgrade) throw new Error('Finish the current upgrade first.');
   if (state.pendingCase || state.pendingRace) throw new Error('Finish the current case or race first.');
 }
 
@@ -233,6 +238,60 @@ export function finishRace(state: GameState): GameState {
   return state.pendingRace ? { ...state, pendingRace: null } : state;
 }
 
+export function startUpgrade(state: GameState, sourceId: string, targetCarId: string, seed?: number): GameState {
+  requireIdle(state);
+  const owned = requireOwnedCar(state, sourceId);
+  if (owned.locked) throw new Error('This car is locked. Unlock it before upgrading.');
+  if (state.garage.length < 2) throw new Error('You cannot upgrade your last car.');
+  const source = carById.get(owned.carId);
+  const target = carById.get(targetCarId);
+  if (!source || !target || !isUpgradeTarget(source, target)) throw new Error('Choose an eligible target car.');
+
+  const unlock = upgradeUnlock(target, state.career);
+  if (unlock) throw new Error(`${unlock} in Career to use this target.`);
+
+  const history = state.upgradeHistory ?? [];
+  const roll = createRandom(seed)();
+  const won = roll < upgradeChance;
+  const result: UpgradeResult = {
+    id: (history.at(-1)?.id ?? 0) + 1, sourceId, sourceCarId: source.id, targetCarId, roll, won,
+  };
+  const garage = won
+    ? state.garage.map(car => car.id === sourceId ? { ...car, carId: targetCarId } : car)
+    : state.garage.filter(car => car.id !== sourceId);
+  return {
+    ...state, garage,
+    selectedId: !won && state.selectedId === sourceId ? garage[0].id : state.selectedId,
+    upgradeHistory: [...history, result].slice(-upgradeHistoryLimit),
+    pendingUpgrade: result,
+  };
+}
+
+export function finishUpgrade(state: GameState): GameState {
+  return state.pendingUpgrade ? { ...state, pendingUpgrade: null } : state;
+}
+
+function isUpgradeResult(value: unknown): value is UpgradeResult {
+  return isObject(value) && isCount(value.id) && value.id > 0
+    && typeof value.sourceId === 'string' && /^car-[1-9]\d*$/.test(value.sourceId)
+    && isCarId(value.sourceCarId) && isCarId(value.targetCarId)
+    && typeof value.roll === 'number' && value.roll >= 0 && value.roll < 1
+    && value.won === (value.roll < upgradeChance);
+}
+
+function recoverUpgrades(value: StoredGame): Pick<GameState, 'pendingUpgrade' | 'upgradeHistory'> {
+  if (!Array.isArray(value.upgradeHistory)) return value.upgradeHistory === undefined
+    && value.pendingUpgrade === undefined ? {} : { upgradeHistory: [], pendingUpgrade: null };
+  const history = value.upgradeHistory.slice(-upgradeHistoryLimit).filter(isUpgradeResult)
+    .filter((entry, index, entries) => index === 0 || entry.id > entries[index - 1].id);
+  const last = history.at(-1);
+  const owned = last && value.garage.find(car => car.id === last.sourceId);
+  const pending = !value.pendingCase && !value.pendingRace && last && isUpgradeResult(value.pendingUpgrade)
+    && value.pendingUpgrade.id === last.id
+    && (last.won ? owned?.carId === last.targetCarId : !owned);
+  return { upgradeHistory: history, pendingUpgrade: pending ? last : null };
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -346,6 +405,7 @@ export function readSave(
     });
     return {
       ...value,
+      ...recoverUpgrades(value),
       version: saveVersion,
       timing: value.version === 1 ? createTiming() : recoverTiming(value.timing, now, clockStartedAt),
       career,
