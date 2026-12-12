@@ -413,17 +413,30 @@ function beginUpgrade() {
   });
 }
 
+// An upgrade keeps the instance ID but replaces its model. Bind queued actions
+// to the car on the current screen before transact waits for the save lock.
+function forDisplayedCar(id: string | null, command: Command): Command {
+  const displayed = game.garage.find(car => car.id === id);
+  return latest => {
+    const current = latest.garage.find(car => car.id === id);
+    if (!displayed || current?.carId !== displayed.carId || current.locked !== displayed.locked) {
+      throw new Error('Your garage changed in another tab. Review the current car.');
+    }
+    return command(latest);
+  };
+}
+
 function beginRace() {
   const selectedId = game.selectedId;
   const completed = game.progress.racesCompleted;
   const competition = screen === 'career' ? careerEntry : null;
   const seed = freeRaceSeed;
-  void transact((latest) => {
+  void transact(forDisplayedCar(selectedId, (latest) => {
     if (selectedId !== latest.selectedId || completed !== latest.progress.racesCompleted) {
       throw new Error('Progress changed in another tab. Review your race entry.');
     }
     return competition ? startCareerRace(latest, competition, tactic) : startRace(latest, eventId, tactic, seed);
-  }, () => {
+  }), () => {
     if (!competition) freeRaceSeed = nextRaceSeed();
     animation = reducedMotion() ? null : 'race';
     if (!animation) playRaceResult();
@@ -572,13 +585,13 @@ function handleAction(button: HTMLButtonElement) {
       }
       break;
     case 'select-car':
-      if (id && id !== game.selectedId) void transact((latest) => selectCar(latest, id), () => audio.play('car-select'), { action, id });
+      if (id && id !== game.selectedId) void transact(forDisplayedCar(id, latest => selectCar(latest, id)), () => audio.play('car-select'), { action, id });
       break;
     case 'toggle-lock':
-      if (id) void transact((latest) => toggleLock(latest, id), () => {}, { action, id });
+      if (id) void transact(forDisplayedCar(id, latest => toggleLock(latest, id)), () => {}, { action, id });
       break;
     case 'sell-car':
-      if (id) void transact((latest) => sellCar(latest, id), () => audio.play('sale'), { action: 'select-car', id });
+      if (id) void transact(forDisplayedCar(id, latest => sellCar(latest, id)), () => audio.play('sale'), { action: 'select-car', id });
       break;
     case 'settings': app.querySelector<HTMLDialogElement>('#settings-dialog')?.showModal(); break;
     case 'close-settings': app.querySelector<HTMLDialogElement>('#settings-dialog')?.close(); break;
@@ -625,7 +638,8 @@ app.addEventListener('change', (event) => {
   }
   if (filter === 'raceCar') {
     if (event.isTrusted) audio.unlock();
-    void transact((latest) => selectCar(latest, field.value), () => audio.play('car-select'), { filter });
+    const id = field.value;
+    void transact(forDisplayedCar(id, latest => selectCar(latest, id)), () => audio.play('car-select'), { filter });
     return;
   }
   if (filter === 'sort') filters.sort = field.value as GarageSort;

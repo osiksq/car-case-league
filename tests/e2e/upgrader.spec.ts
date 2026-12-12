@@ -79,3 +79,34 @@ test('two tabs cannot commit the same selected upgrade twice', async ({ context,
   expect(settled.garage.filter((car: { carId: string }) => car.carId === 'merovar-sprint')).toHaveLength(Number(settled.pendingUpgrade.won));
   expect(settled.garage.find((car: { id: string }) => car.id === 'car-1')).toEqual(fixture.garage[0]);
 });
+
+test('a stale garage sale preserves the replacement model and refreshes its card', async ({ context, page }) => {
+  await context.addInitScript(({ key, state }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(state));
+  }, { key: storageKey, state: fixture });
+  // Keep the seller on its old render, as when a storage notification is delayed.
+  await page.addInitScript(() => window.addEventListener('storage', event => event.stopImmediatePropagation()));
+  const other = await context.newPage();
+  await other.addInitScript(() => Object.defineProperty(crypto, 'getRandomValues', {
+    value: (values: Uint32Array) => values.fill(0),
+  }));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'My Garage', exact: true }).click();
+  const sell = page.getByRole('button', { name: 'Sell Bravik 110', exact: true });
+  await expect(sell).toBeEnabled();
+  await other.goto('./');
+  await other.getByRole('button', { name: 'Upgrader', exact: true }).click();
+  await other.getByRole('button', { name: /Bravik 110/ }).click();
+  await other.getByRole('combobox', { name: 'Target car' }).selectOption('merovar-sprint');
+  await other.getByRole('button', { name: 'Upgrade', exact: true }).click();
+  await other.getByRole('button', { name: 'Skip Animation' }).click();
+  await expect(other.getByRole('heading', { name: 'Upgrade successful' })).toBeVisible();
+  await other.getByRole('button', { name: 'Back to Upgrader' }).click();
+  const read = () => other.evaluate(key => JSON.parse(localStorage.getItem(key)!), storageKey);
+  const upgraded = await read();
+  await sell.click();
+  await expect(sell).toHaveCount(0);
+  expect(await read()).toEqual(upgraded);
+  await expect(page.getByRole('button', { name: 'Sell Merovar Sprint' })).toBeEnabled();
+  await expect(page.getByText(/garage changed in another tab/i)).toBeVisible();
+});
