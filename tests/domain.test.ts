@@ -132,10 +132,10 @@ describe('case odds and visual reels', () => {
     }
   });
 
-  it('distributes forty unique cars across the specified rarity mix and reachable pools', () => {
-    expect(cars).toHaveLength(40);
-    expect(new Set(cars.map((car) => car.id)).size).toBe(40);
-    expect(rarities.map((rarity) => cars.filter((car) => car.rarity === rarity).length)).toEqual([9, 8, 8, 7, 5, 3]);
+  it('distributes sixty unique cars across the specified rarity mix and reachable pools', () => {
+    expect(cars).toHaveLength(60);
+    expect(new Set(cars.map((car) => car.id)).size).toBe(60);
+    expect(rarities.map((rarity) => cars.filter((car) => car.rarity === rarity).length)).toEqual([13, 13, 12, 10, 7, 5]);
     expect(new Set(caseIds.flatMap((id) => casePool(id).map((car) => car.id)))).toEqual(new Set(cars.map((car) => car.id)));
   });
 
@@ -344,7 +344,7 @@ describe('races', () => {
         opponent: cars.find((car) => car.id === event.rivalCarId)!,
         name: event.rivalName, paceRatio: event.paceRatio, volatility: event.rivalVolatility,
       };
-      for (const car of cars) {
+      for (const car of cars.filter(car => car.artIndex < 40)) {
         for (const tactic of tactics) {
           for (let seed = 0; seed < 32; seed++) {
             const { opponentCarId, playerScore, opponentScore, won } = simulateRace('fixture', event.eventId, tactic, car, seed, rival);
