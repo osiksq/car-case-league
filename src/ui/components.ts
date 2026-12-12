@@ -5,6 +5,7 @@ const iconPaths = {
   logo: '<path d="m4 16 4-8h12l2 4H11l-2 4H4Zm4 0-2 3h10l2-3M11 6h8"/>',
   cases: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M8 6V4h8v2M3 13h18m-11 0v2h4v-2"/>',
   garage: '<path d="m3 11 9-7 9 7v9H3v-9Z"/><path d="M7 20v-7h10v7m-10-3h10"/>',
+  upgrader: '<path d="M5 19v-5m7 5V9m7 10V4m-3 3 3-3 3 3"/>',
   races: '<path d="M4 21V4m0 1c5-4 10 4 16 0v10c-6 4-11-4-16 0m5-10v5m5 0v5m-5-5v4"/>',
   career: '<path d="M7 4h10v6a5 5 0 0 1-10 0V4Zm0 2H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4m-4 3v4m-4 0h8"/>',
   coin: '<circle cx="12" cy="12" r="8"/><path d="M9 12h6m-3-3v6"/>',

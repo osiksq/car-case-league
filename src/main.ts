@@ -8,7 +8,7 @@ import { gameClockNow } from './game/economy';
 import { addDeveloperCoins, developerButton, developerDialog, developerSaveKey, openDeveloperCase } from './dev/developer';
 import {
   createGame, finishCase, finishRace, junkyardRemainingMs, openCase, readSave, resetGame, selectCar, sellCar,
-  startCareerRace, startRace, storageKey, toggleLock, writeSave, type GameState,
+  finishUpgrade, startCareerRace, startRace, startUpgrade, storageKey, toggleLock, writeSave, type GameState,
 } from './game/save';
 import { animateRace, animateRoulette } from './ui/animation';
 import { audio, defaultAudioSettings, normalizeAudioSettings, type AudioSettings } from './ui/audio';
@@ -19,15 +19,16 @@ import {
   raceAnimationScreen, raceResultScreen, raceSetupScreen, updateCaseCountdown, updateRaceReward,
   type GarageFilters, type GarageSort,
 } from './ui/screens';
+import { upgradeResultScreen, upgraderScreen } from './ui/upgrader';
 import { createSoundPanel, soundButton, syncSoundButton } from './ui/sound-panel';
 
 const container = document.querySelector<HTMLElement>('#app');
 if (!container) throw new Error('Game container is missing.');
 const app: HTMLElement = container;
 
-const navigation = { cases: 'Cases', garage: 'My Garage', career: 'Career', races: 'Races' } as const;
+const navigation = { cases: 'Cases', garage: 'My Garage', career: 'Career', races: 'Races', upgrader: 'Upgrader' } as const;
 type Screen = keyof typeof navigation;
-type Visual = 'case' | 'race' | null;
+type Visual = 'case' | 'race' | 'upgrade' | null;
 type Command = (latest: GameState) => GameState;
 type RestoreFocus = { action: string; id?: string } | { filter: string };
 
@@ -40,6 +41,8 @@ const defaultFilters: GarageFilters = { sort: 'recent', rarity: '', carClass: ''
 let game = createGame();
 let screen: Screen = 'cases';
 let selectedCase: CaseId | null = null;
+let upgradeSourceId: string | null = null;
+let upgradeTargetId: string | null = null;
 let careerEntry: CareerEventId | null = null;
 let caseReel: ReturnType<typeof buildCaseReel> | null = null;
 let eventId: EventId = 'drag';
@@ -119,6 +122,7 @@ function reducedMotion() {
 }
 
 function gameScreen() {
+  if (game.pendingUpgrade) return upgradeResultScreen(game.pendingUpgrade, animation === 'upgrade');
   if (game.pendingCase) {
     const owned = game.garage.find((entry) => entry.id === game.pendingCase);
     const car = owned && carsById.get(owned.carId);
@@ -138,6 +142,7 @@ function gameScreen() {
     }
   }
   switch (screen) {
+    case 'upgrader': return upgraderScreen(game, upgradeSourceId, upgradeTargetId);
     case 'garage': return garageScreen(game, filters);
     case 'races': return raceSetupScreen(game, eventId, tactic, undefined, gameClockNow(), freeRaceSeed);
     case 'career': {
@@ -185,6 +190,8 @@ function sandboxDialog() {
 
 function toggleSandbox() {
   sandbox = !sandbox;
+  upgradeSourceId = null;
+  upgradeTargetId = null;
   game = readSave(localStorage, activeSaveKey());
   screen = 'cases';
   selectedCase = game.pendingCaseType ?? null;
@@ -198,9 +205,9 @@ function render(focus?: 'heading' | RestoreFocus) {
   stopAnimation();
   stopAnimation = () => {};
   document.documentElement.classList.toggle('reduced-motion', reducedMotion());
-  const activeScreen: Screen = game.pendingCase ? 'cases'
+  const activeScreen: Screen = game.pendingUpgrade ? 'upgrader' : game.pendingCase ? 'cases'
     : game.pendingRace ? (game.pendingRace.careerEventId ? 'career' : 'races') : screen;
-  const view = game.pendingCase || game.pendingRace
+  const view = game.pendingCase || game.pendingRace || game.pendingUpgrade
     ? `${activeScreen}:${animation ?? 'result'}`
     : screen === 'cases' ? `cases:${selectedCase ?? 'collection'}`
     : screen === 'career' && careerEntry ? `career:${careerEntry}` : screen;
@@ -252,6 +259,10 @@ function render(focus?: 'heading' | RestoreFocus) {
     (target ?? app.querySelector<HTMLElement>('#screen-title'))?.focus({ preventScroll: true });
   }
 
+  if (animation === 'upgrade') {
+    const timer = window.setTimeout(() => showResult('finished'), 1_750);
+    stopAnimation = () => window.clearTimeout(timer);
+  }
   if (animation === 'case') {
     const soundtrack = audio.reel();
     const stopReel = animateRoulette(app, () => showResult('finished'), soundtrack.cue);
@@ -283,11 +294,20 @@ function playRaceResult() {
   });
 }
 
+function playUpgradeResult() {
+  const result = game.pendingUpgrade;
+  if (!result) return;
+  const car = carsById.get(result.targetCarId);
+  if (result.won && car) audio.play({ reward: car.rarity });
+  else if (!result.won) audio.play('defeat');
+}
+
 function showResult(reason: 'finished' | 'skip' | 'reduced') {
   const completed = animation;
   animation = null;
   caseReel = null;
   render('heading');
+  if (completed === 'upgrade' && reason !== 'reduced') playUpgradeResult();
   if (completed === 'case' && reason !== 'reduced') playCaseReward();
   if (completed === 'race' && reason === 'finished') playRaceResult();
 }
@@ -324,7 +344,7 @@ async function transact(command: Command, onCommit: () => void, focus: 'heading'
 
 function changeScreen(next: Screen) {
   screen = next;
-  if (!game.pendingCase && !game.pendingRace) {
+  if (!game.pendingCase && !game.pendingRace && !game.pendingUpgrade) {
     notice = '';
     render('heading');
     return;
@@ -335,6 +355,7 @@ function changeScreen(next: Screen) {
 function dismissResult(next: Screen, action: 'keep' | 'sell' = 'keep') {
   const caseId = game.pendingCase;
   const raceId = game.pendingRace?.id;
+  const upgradeId = game.pendingUpgrade?.id;
   let sold = false;
   void transact((latest) => {
     if (caseId && caseId === latest.pendingCase) {
@@ -343,6 +364,7 @@ function dismissResult(next: Screen, action: 'keep' | 'sell' = 'keep') {
       return result;
     }
     if (raceId && raceId === latest.pendingRace?.id) return finishRace(latest);
+    if (upgradeId && upgradeId === latest.pendingUpgrade?.id) return finishUpgrade(latest);
     return latest;
   }, () => {
     screen = next;
@@ -371,17 +393,50 @@ function beginCase() {
   });
 }
 
+function beginUpgrade() {
+  const source = game.garage.find(car => car.id === upgradeSourceId);
+  const target = upgradeTargetId;
+  const historyId = game.upgradeHistory?.at(-1)?.id;
+  if (!source || !target) return;
+  void transact((latest) => {
+    const currentSource = latest.garage.find(car => car.id === source.id);
+    if (currentSource?.carId !== source.carId || latest.upgradeHistory?.at(-1)?.id !== historyId) {
+      throw new Error('Progress changed in another tab. Review your upgrade.');
+    }
+    return startUpgrade(latest, source.id, target);
+  }, () => {
+    screen = 'upgrader';
+    upgradeSourceId = null;
+    upgradeTargetId = null;
+    animation = reducedMotion() ? null : 'upgrade';
+    if (!animation) playUpgradeResult();
+  });
+}
+
+// An upgrade keeps the instance ID but replaces its model. Bind queued actions
+// to the car on the current screen before transact waits for the save lock.
+function forDisplayedCar(id: string | null, command: Command): Command {
+  const displayed = game.garage.find(car => car.id === id);
+  return latest => {
+    const current = latest.garage.find(car => car.id === id);
+    if (!displayed || current?.carId !== displayed.carId || current.locked !== displayed.locked) {
+      throw new Error('Your garage changed in another tab. Review the current car.');
+    }
+    return command(latest);
+  };
+}
+
 function beginRace() {
   const selectedId = game.selectedId;
   const completed = game.progress.racesCompleted;
   const competition = screen === 'career' ? careerEntry : null;
   const seed = freeRaceSeed;
-  void transact((latest) => {
+  void transact(forDisplayedCar(selectedId, (latest) => {
     if (selectedId !== latest.selectedId || completed !== latest.progress.racesCompleted) {
       throw new Error('Progress changed in another tab. Review your race entry.');
     }
     return competition ? startCareerRace(latest, competition, tactic) : startRace(latest, eventId, tactic, seed);
-  }, () => {
+  }), () => {
     if (!competition) freeRaceSeed = nextRaceSeed();
     animation = reducedMotion() ? null : 'race';
     if (!animation) playRaceResult();
@@ -394,6 +449,8 @@ function resetProgress(message: string) {
     screen = 'cases';
     selectedCase = null;
     careerEntry = null;
+    upgradeSourceId = null;
+    upgradeTargetId = null;
     eventId = 'drag';
     tactic = 'Balanced';
     filters = { ...defaultFilters };
@@ -449,6 +506,14 @@ function handleAction(button: HTMLButtonElement) {
       selectedCase = null;
       changeScreen('cases');
       break;
+    case 'nav-upgrader': changeScreen('upgrader'); break;
+    case 'upgrade-back': dismissResult('upgrader'); break;
+    case 'upgrade-source':
+      upgradeSourceId = id ?? null;
+      upgradeTargetId = null;
+      render({ action, id });
+      break;
+    case 'start-upgrade': beginUpgrade(); break;
     case 'nav-garage': changeScreen('garage'); break;
     case 'nav-races': changeScreen('races'); break;
     case 'nav-career':
@@ -520,13 +585,13 @@ function handleAction(button: HTMLButtonElement) {
       }
       break;
     case 'select-car':
-      if (id && id !== game.selectedId) void transact((latest) => selectCar(latest, id), () => audio.play('car-select'), { action, id });
+      if (id && id !== game.selectedId) void transact(forDisplayedCar(id, latest => selectCar(latest, id)), () => audio.play('car-select'), { action, id });
       break;
     case 'toggle-lock':
-      if (id) void transact((latest) => toggleLock(latest, id), () => {}, { action, id });
+      if (id) void transact(forDisplayedCar(id, latest => toggleLock(latest, id)), () => {}, { action, id });
       break;
     case 'sell-car':
-      if (id) void transact((latest) => sellCar(latest, id), () => audio.play('sale'), { action: 'select-car', id });
+      if (id) void transact(forDisplayedCar(id, latest => sellCar(latest, id)), () => audio.play('sale'), { action: 'select-car', id });
       break;
     case 'settings': app.querySelector<HTMLDialogElement>('#settings-dialog')?.showModal(); break;
     case 'close-settings': app.querySelector<HTMLDialogElement>('#settings-dialog')?.close(); break;
@@ -566,9 +631,15 @@ app.addEventListener('change', (event) => {
   }
   if (!(field instanceof HTMLSelectElement)) return;
   const filter = field.dataset.filter;
+  if (filter === 'upgradeTarget') {
+    upgradeTargetId = field.value || null;
+    render({ filter });
+    return;
+  }
   if (filter === 'raceCar') {
     if (event.isTrusted) audio.unlock();
-    void transact((latest) => selectCar(latest, field.value), () => audio.play('car-select'), { filter });
+    const id = field.value;
+    void transact(forDisplayedCar(id, latest => selectCar(latest, id)), () => audio.play('car-select'), { filter });
     return;
   }
   if (filter === 'sort') filters.sort = field.value as GarageSort;
