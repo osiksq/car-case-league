@@ -40,4 +40,4 @@ Check the run in **Actions → Publish to GitHub Pages** and open its deployment
 - [Game Design Document](GDD.md)
 - [Repository instructions](AGENTS.md)
 - [Alpha 0.3 economy simulation](docs/economy-alpha-0.3.md)
-- The forty car illustrations in `public/cars` are original, generated studio-style Alpha artwork optimized as WebP.
+- The sixty car illustrations in `public/cars` are original, generated studio-style Alpha artwork optimized as WebP.
