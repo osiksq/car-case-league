@@ -63,8 +63,9 @@ test('persists a winning roll before animation and restores the same result afte
   await expect(page.getByRole('heading', { name: 'Upgrade Complete' })).toBeVisible();
   expect(await snapshot(page)).toEqual(saved);
   await action(page, 'Continue').click();
-  expect((await snapshot(page)).pendingUpgrade).toBeNull();
+  // History renders only after the save lock is acquired and the dismissal is committed.
   await expect(page.getByTestId('upg-history')).toContainText('Kestovan RX');
+  expect((await snapshot(page)).pendingUpgrade).toBeNull();
 });
 
 test('reduced motion reveals a failed roll immediately and preserves the spare car', async ({ page }) => {
