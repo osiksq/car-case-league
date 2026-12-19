@@ -8,7 +8,7 @@ describe('expanded vehicle catalog', () => {
   it('keeps the first Junkyard drop in the existing Rookie-ready pool', () => {
     expect(casePool('junkyard', true).map(({ id }) => id)).toEqual(['bravik-110', 'petrel-s1', 'merovar-sprint']);
     expect(casePool('junkyard').filter(({ artIndex }) => artIndex >= 40).map(({ id }) => id))
-      .toEqual(['vostren-76', 'borvane-estate']);
+      .toEqual(['vostren-76', 'borvane-estate', 'yedrin-barrow', 'ombrel-postvan', 'pellune-button', 'ternwick-ramble']);
   });
 
   it('makes the new Epic muscle car a drag specialist with a circuit trade-off', () => {

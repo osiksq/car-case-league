@@ -105,7 +105,7 @@ export function finishCase(state: GameState, action: 'keep' | 'sell'): GameState
 
 export function startUpgrade(state: GameState, selection: UpgradeSelection, seed?: number): GameState {
   requireIdle(state);
-  const quote = quoteUpgrade(state.garage, selection);
+  const quote = quoteUpgrade(state.garage, selection, state.career);
   if (!quote.valid || selection.targetId === null) throw new Error(quote.reason);
 
   const sourceIds = new Set(selection.sourceIds);
@@ -113,7 +113,7 @@ export function startUpgrade(state: GameState, selection: UpgradeSelection, seed
   const garage = state.garage.filter(({ id }) => !sourceIds.has(id));
   const selectedId = state.selectedId !== null && !sourceIds.has(state.selectedId) ? state.selectedId : garage[0].id;
   const id = `upgrade-${state.upgrades.length + 1}`;
-  const rollBps = selection.mode === 'chance' ? rollUpgrade(seed) : null;
+  const rollBps = selection.mode !== 'trade' ? rollUpgrade(seed) : null;
   const success = rollBps === null || rollBps < quote.chanceBps;
   const result: UpgradeResult = {
     id, mode: selection.mode, sourceCarIds, targetId: selection.targetId, chanceBps: quote.chanceBps, rollBps, success,
@@ -303,7 +303,7 @@ function isUpgradeResult(value: unknown): value is UpgradeResult {
   if (!isObject(value) || typeof value.id !== 'string' || typeof value.success !== 'boolean' || !isCarId(value.targetId)
     || !Array.isArray(value.sourceCarIds) || !value.sourceCarIds.length || !value.sourceCarIds.every(isCarId)) return false;
   if (value.mode === 'trade') return value.sourceCarIds.length > 1 && value.rollBps === null && value.chanceBps === 10_000 && value.success;
-  return value.mode === 'chance' && value.sourceCarIds.length === 1
+  return (value.mode === 'chance' || (value.mode === 'double' && value.chanceBps === 5000)) && value.sourceCarIds.length === 1
     && isCount(value.chanceBps) && value.chanceBps > 0 && value.chanceBps < 10_000
     && isCount(value.rollBps) && value.rollBps < 10_000 && value.success === (value.rollBps < value.chanceBps);
 }

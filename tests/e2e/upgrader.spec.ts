@@ -143,3 +143,22 @@ test('concurrent confirmations in two tabs commit one upgrade', async ({ page, c
   expect(saved.garage.filter(({ id }: { id: string }) => id === 'upgrade-1')).toHaveLength(1);
   expect(saved.coins).toBe(60);
 });
+
+test('resale mode shows its own odds and persists the reward', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedGarage(page);
+  await openUpgrader(page);
+  await page.locator('[data-action="upg-mode"][data-id="double"]').click();
+  await source(page, 1).click();
+  await target(page).click();
+  await expect(page.getByTestId('upg-odds')).toHaveText('50.00%');
+  await pickSeed(page, 7);
+  page.once('dialog', dialog => dialog.accept());
+  await action(page, 'Upgrade').click();
+  await expect(page.getByTestId('upg-result')).toBeVisible();
+  await page.reload();
+  const saved = await snapshot(page);
+  expect(saved.pendingUpgrade).toMatchObject({ mode: 'double', success: true });
+  expect(saved.garage).toHaveLength(3);
+  expect(saved.garage.at(-1).carId).toBe('kestovan-rx');
+});

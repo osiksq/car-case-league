@@ -131,3 +131,18 @@ describe('Upgrader', () => {
     expect(migrated).toEqual({ ...existing, version: 4, upgrades: [], pendingUpgrade: null });
   });
 });
+
+it('persists 50% resale upgrades and enforces career, value and lock checks', () => {
+  const ready = stocked(2);
+  const choice = { ...chance, mode: 'double' as const };
+  const win = startUpgrade(ready, choice, 7);
+  expect(win.pendingUpgrade).toMatchObject({ success: true, chanceBps: 5000 });
+  expect(restore(win)).toEqual(win);
+  expect(startUpgrade(ready, choice, 1).garage).toHaveLength(1);
+  expect(() => startUpgrade(toggleLock(ready, 'car-1'), choice)).toThrow(/lock/i);
+  expect(() => startUpgrade(ready, { ...choice, targetId: 'thalven-gt' })).toThrow(/resale/i);
+  const garage = ready.garage.map(entry => ({ ...entry, carId: 'kestovan-rx' }));
+  const rare = { ...choice, targetId: 'thalven-gt' };
+  expect(() => startUpgrade({ ...ready, garage }, rare)).toThrow(/Street League/);
+  expect(quoteUpgrade(garage, rare, { ...ready.career, unlocked: ['rookie', 'street'] }).valid).toBe(true);
+});

@@ -405,7 +405,7 @@
 }
 
 @media (max-width: 590px) {
-  .upg-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .upg-mode { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .upg-mode button { padding-inline: .32rem; font-size: .76rem; }
   .upg-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
   .upg-gauge { grid-column: 1 / -1; grid-row: 2; }

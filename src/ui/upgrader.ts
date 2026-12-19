@@ -1,6 +1,7 @@
 import { allCars } from '../game/career';
 import { cars, rarities, type Car } from '../game/config';
 import type { GameState, OwnedCar } from '../game/save';
+import { upgradeTargets, upgradeUnlock } from '../game/double';
 import { quoteUpgrade, upgradeValues, type UpgradeResult, type UpgradeSelection } from '../game/upgrader';
 import { runForegroundAnimation } from './animation-clock';
 import { carImage, carStyle, escapeHtml, icon, money, rarityBadge } from './components';
@@ -19,7 +20,7 @@ function slot(side: 'source' | 'target', car: Car | undefined, count = 0) {
       <h2>${car ? escapeHtml(car.name) : source ? 'Select a car' : 'Select a target'}</h2>
       <p>${car && count > 1 ? `${count} cars selected`
         : car ? `${money(upgradeValues[car.rarity])} upgrade pts · ${money(car.resaleValue)} coins resale`
-          : source ? 'From your garage' : 'From the next rarity' }</p>
+          : source ? 'From your garage' : 'From the catalog' }</p>
     </div>
   </section>`;
 }
@@ -29,7 +30,7 @@ function dial(chance: number | null, trade: boolean, result: UpgradeResult | und
   // Place the pointer at the center of the selected basis-point segment.
   const angle = roll === null || roll === undefined ? 0 : (roll + .5) * .036;
   const text = chance !== null ? chanceText(chance) : '—';
-  const isPendingChance = result?.mode === 'chance';
+  const isPendingChance = result?.mode === 'chance' || result?.mode === 'double';
   return `<div class="upg-gauge">
     <div class="upg-dial" style="--upg-arc:${trade && animating ? 0 : (chance ?? 0) / 100}%;--upg-angle:${animating ? 0 : angle}deg" data-upg-dial>
       <span class="upg-ticks" aria-hidden="true"></span>
@@ -109,12 +110,13 @@ function resultScreen(result: UpgradeResult, animating: boolean) {
 
 export function upgraderScreen(game: GameState, selection: UpgradeSelection, garagePage: number, animating: boolean) {
   if (game.pendingUpgrade) return resultScreen(game.pendingUpgrade, animating);
+  const double = selection.mode === 'double';
   const trade = selection.mode === 'trade';
   const firstOwned = game.garage.find((owned) => owned.id === selection.sourceIds[0]);
   const source = firstOwned && carById.get(firstOwned.carId);
   const target = selection.targetId ? carById.get(selection.targetId) : undefined;
-  const targets = source ? cars.filter((car) => car.rarity === rarities[rarities.indexOf(source.rarity) + 1]) : [];
-  const quote = quoteUpgrade(game.garage, selection);
+  const targets = source && double ? upgradeTargets(source) : source ? cars.filter((car) => car.rarity === rarities[rarities.indexOf(source.rarity) + 1]) : [];
+  const quote = quoteUpgrade(game.garage, selection, game.career);
   const selected = new Set(selection.sourceIds);
   const batchFull = trade && quote.required > 0 && selected.size >= quote.required;
   const pageCount = Math.max(1, Math.ceil(game.garage.length / upgradeGaragePageSize));
@@ -125,9 +127,10 @@ export function upgraderScreen(game: GameState, selection: UpgradeSelection, gar
   const chance = quote.chanceBps > 0 ? quote.chanceBps : null;
   return `<section class="upg-screen" aria-labelledby="screen-title">
     <header class="upg-header">
-      <div><h1 id="screen-title" tabindex="-1">Upgrader</h1><p class="screen-description">Use spare cars to go up one rarity.</p></div>
+      <div><h1 id="screen-title" tabindex="-1">Upgrader</h1><p class="screen-description">${double ? '50% chance · Target resale 1.5–2× · No Collector targets' : 'Use spare cars to go up one rarity.'}</p></div>
       <div class="upg-mode" role="group" aria-label="Upgrade mode">
-        <button type="button" data-action="upg-mode" data-id="chance" aria-pressed="${!trade}">${icon('bolt')} Chance Upgrade</button>
+        <button type="button" data-action="upg-mode" data-id="chance" aria-pressed="${!trade && !double}">${icon('bolt')} Chance Upgrade</button>
+        <button type="button" data-action="upg-mode" data-id="double" aria-pressed="${double}">×2 Resale</button>
         <button type="button" data-action="upg-mode" data-id="trade" aria-pressed="${trade}">${icon('check')} Guaranteed Exchange</button>
       </div>
     </header>
@@ -139,8 +142,8 @@ export function upgraderScreen(game: GameState, selection: UpgradeSelection, gar
       </div>
       <div class="upg-controls">
         <dl class="upg-metrics">
-          <div><dt>Input value</dt><dd>${quote.sourceValue > 0 ? `${money(quote.sourceValue)} pts` : '—'}</dd></div>
-          <div><dt>Target value</dt><dd>${quote.targetValue > 0 ? `${money(quote.targetValue)} pts` : '—'}</dd></div>
+          <div><dt>Input value</dt><dd>${quote.sourceValue > 0 ? `${money(quote.sourceValue)} ${double ? 'coins' : 'pts'}` : '—'}</dd></div>
+          <div><dt>Target value</dt><dd>${quote.targetValue > 0 ? `${money(quote.targetValue)} ${double ? 'coins' : 'pts'}` : '—'}</dd></div>
           <div><dt>Value multiplier</dt><dd>${multiplier}</dd></div>
           ${trade ? `<div><dt>Cars selected</dt><dd>${selection.sourceIds.length} / ${quote.required || '—'}</dd></div>` : ''}
         </dl>
@@ -173,9 +176,13 @@ export function upgraderScreen(game: GameState, selection: UpgradeSelection, gar
         </div>` : ''}
       </section>
       <section class="upg-inventory panel" aria-labelledby="upg-catalog-title">
-        <div class="upg-panel-head"><h2 id="upg-catalog-title">Target catalog</h2>${targets.length ? rarityBadge(targets[0].rarity) : ''}</div>
-        ${targets.length ? `<div class="upg-options">${targets.map((car) => carOption(car, 'upg-target', car.id, target?.id === car.id)).join('')}</div>`
-          : '<p class="upg-empty-note">Choose a car from your garage to see targets in the next rarity.</p>'}
+        <div class="upg-panel-head"><h2 id="upg-catalog-title">Target catalog</h2>${targets.length && !double ? rarityBadge(targets[0].rarity) : ''}</div>
+        ${targets.length ? `<div class="upg-options">${targets.map((car) => {
+          const lock = double && upgradeUnlock(car, game.career);
+          return carOption(car, 'upg-target', car.id, target?.id === car.id,
+            lock || (double ? money(car.resaleValue) + ' coins' : ''), Boolean(lock));
+        }).join('')}</div>`
+          : '<p class="upg-empty-note">Choose a garage car with eligible targets.</p>'}
         ${quote.valid ? `<a class="button button-secondary upg-review" href="#upg-quote">Review ${trade ? 'exchange' : 'upgrade'}</a>` : ''}
       </section>
     </div>

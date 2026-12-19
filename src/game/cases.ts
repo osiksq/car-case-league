@@ -20,6 +20,7 @@ export const cases: Record<CaseId, CaseDefinition> = {
       'bravik-110', 'petrel-s1', 'dorvik-75', 'talmor-pico', 'norwyn-kite', 'velska-cargo',
       'ruskell-120', 'havrix-cabrio', 'elden-boxer', 'merovar-sprint', 'issara-twin', 'ordane-sedan',
       'vostren-76', 'borvane-estate',
+      'yedrin-barrow', 'ombrel-postvan', 'pellune-button', 'ternwick-ramble',
     ],
   },
   rookie: {
@@ -30,6 +31,7 @@ export const cases: Record<CaseId, CaseDefinition> = {
       'bravik-110', 'petrel-s1', 'talmor-pico', 'norwyn-kite', 'ruskell-120', 'havrix-cabrio', 'elden-boxer',
       'kestovan-rx', 'merovar-sprint', 'issara-twin', 'malkor-ss', 'ordane-sedan', 'thalven-gt', 'cirven-sport',
       'vostren-76', 'borvane-estate', 'raiven-16', 'harten-velo',
+      'yedrin-barrow', 'pellune-button', 'fesket-fold', 'ternwick-ramble', 'rudvale-bellows', 'luskern-switch', 'ivrane-needle',
     ],
   },
   street: {
@@ -40,6 +42,7 @@ export const cases: Record<CaseId, CaseDefinition> = {
       'petrel-s1', 'talmor-pico', 'norwyn-kite', 'kestovan-rx', 'merovar-sprint', 'narvik-rally',
       'issara-twin', 'ordane-sedan', 'thalven-gt', 'tavren-cup', 'karsen-v8', 'cirven-sport', 'quorven-rs', 'ralvex-turbo',
       'raiven-16', 'harten-velo', 'shinari-ts', 'krayden-t6', 'bramlock-900',
+      'fesket-fold', 'skeldra-scree', 'rudvale-bellows', 'esmere-poolwing', 'myrholt-fen', 'keldran-ramjet',
     ],
   },
   sport: {
@@ -50,6 +53,7 @@ export const cases: Record<CaseId, CaseDefinition> = {
       'narvik-rally', 'malkor-ss', 'vesryn-dune', 'selaire-roadster', 'thalven-gt', 'tavren-cup', 'karsen-v8',
       'vossari-spyder', 'cirven-sport', 'kairox-r', 'quorven-rs', 'ralvex-turbo', 'ventari-s4', 'sorevik-t9',
       'raiven-16', 'harten-velo', 'shinari-ts', 'krayden-t6', 'bramlock-900', 'vantesso-corsa',
+      'skeldra-scree', 'esmere-poolwing', 'ivrane-needle', 'myrholt-fen', 'avelune-sundial', 'cairneth-keel', 'thessan-splitfin',
     ],
   },
   performance: {
@@ -60,6 +64,7 @@ export const cases: Record<CaseId, CaseDefinition> = {
       'tavren-cup', 'karsen-v8', 'vossari-spyder', 'kairox-r', 'nivaro-gtx', 'quorven-rs', 'ralvex-turbo', 'ventari-s4',
       'sorevik-t9', 'trevos-r90', 'ikhara-gt',
       'shinari-ts', 'krayden-t6', 'bramlock-900', 'vantesso-corsa',
+      'avelune-sundial', 'cairneth-keel', 'keldran-ramjet', 'thessan-splitfin', 'ystril-longwatch',
     ],
   },
   heritage: {
@@ -69,6 +74,7 @@ export const cases: Record<CaseId, CaseDefinition> = {
     carIds: [
       'dorsenne-v12', 'aldoven-63', 'bellovar-mk2', 'solvara-sr6', 'melvane-gt1', 'viremont-aurum', 'ardenza-proto',
       'calderon-lm64',
+      'selquay-torc', 'ossavel-lantern',
     ],
   },
   elite: {
@@ -79,6 +85,7 @@ export const cases: Record<CaseId, CaseDefinition> = {
       'kairox-r', 'nivaro-gtx', 'quorven-rs', 'solvara-sr6', 'melvane-gt1', 'ventari-s4',
       'viremont-aurum', 'sorevik-t9', 'trevos-r90', 'ardenza-proto', 'ikhara-gt', 'veldris-zenith', 'orvane-eclipse',
       'vantesso-corsa', 'nythera-rift',
+      'ystril-longwatch', 'ulvaris-daybreak',
     ],
   },
   hyper: {
@@ -88,6 +95,7 @@ export const cases: Record<CaseId, CaseDefinition> = {
     carIds: [
       'nivaro-gtx', 'ventari-s4', 'trevos-r90', 'ikhara-gt', 'veldris-zenith', 'orvane-eclipse', 'novaryn-zero',
       'nythera-rift',
+      'ulvaris-daybreak', 'vaelune-slipglass',
     ],
   },
 };

@@ -12,6 +12,7 @@ import {
   createGame, finishCase, finishRace, finishUpgrade, openCase, readSave, selectCar, sellCar,
   startCareerRace, startRace, startUpgrade, storageKey, toggleLock, writeSave, type GameState,
 } from './game/save';
+import { upgradeTargets, upgradeUnlock } from './game/double';
 import { quoteUpgrade, type UpgradeSelection } from './game/upgrader';
 import { animateRace, animateRoulette } from './ui/animation';
 import { audio, defaultAudioSettings, normalizeAudioSettings, type AudioSettings } from './ui/audio';
@@ -431,6 +432,11 @@ function upgradeSourceRarity(id: string | undefined) {
 
 function isUpgradeTarget(id: string, sourceId: string | undefined) {
   const rarity = upgradeSourceRarity(sourceId);
+  if (upgradeSelection.mode === 'double') {
+    const owned = game.garage.find(entry => entry.id === sourceId);
+    const source = owned && carsById.get(owned.carId);
+    return Boolean(rarity && source && upgradeTargets(source).some(car => car.id === id && !upgradeUnlock(car, game.career)));
+  }
   return rarity !== undefined && rarities[rarities.indexOf(rarity) + 1] === carsById.get(id)?.rarity
     && carsById.has(id) && !id.startsWith('edition-');
 }
@@ -441,7 +447,7 @@ function chooseUpgradeSource(id: string) {
   const { mode, sourceIds, targetId } = upgradeSelection;
   let nextIds: string[];
   if (sourceIds.includes(id)) nextIds = sourceIds.filter((entry) => entry !== id);
-  else if (mode === 'chance' || rarity !== upgradeSourceRarity(sourceIds[0])) nextIds = [id];
+  else if (mode !== 'trade' || rarity !== upgradeSourceRarity(sourceIds[0])) nextIds = [id];
   else {
     if (sourceIds.length >= quoteUpgrade(game.garage, upgradeSelection).required) return;
     nextIds = [...sourceIds, id];
@@ -452,7 +458,7 @@ function chooseUpgradeSource(id: string) {
 
 function beginUpgrade() {
   const selection = upgradeSelection;
-  const quote = quoteUpgrade(game.garage, selection);
+  const quote = quoteUpgrade(game.garage, selection, game.career);
   const target = selection.targetId && carsById.get(selection.targetId);
   if (!quote.valid || !target) return;
   const chance = (quote.chanceBps / 100).toFixed(2);
@@ -543,8 +549,8 @@ function handleAction(button: HTMLButtonElement) {
     case 'nav-races': changeScreen('races'); break;
     case 'nav-upgrader': changeScreen('upgrader'); break;
     case 'upg-mode':
-      if ((id === 'trade' || id === 'chance') && id !== upgradeSelection.mode) {
-        upgradeSelection = { ...upgradeSelection, mode: id, sourceIds: upgradeSelection.sourceIds.slice(0, 1) };
+      if ((id === 'trade' || id === 'chance' || id === 'double') && id !== upgradeSelection.mode) {
+        upgradeSelection = { ...upgradeSelection, mode: id, targetId: null, sourceIds: upgradeSelection.sourceIds.slice(0, 1) };
         notice = '';
         render({ action, id });
       }

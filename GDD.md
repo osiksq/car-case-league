@@ -14,7 +14,7 @@ Coins are earned in-game. The game has no coin purchases, real-money rewards, be
 
 ## 2. Vehicle catalog and garage
 
-Alpha contains 50 base vehicles and six named, career-only editions. Each model has a name, artwork, resale value, class, rarity, and four integer stats from 1 to 100: Speed, Acceleration, Handling, and Reliability. Owned copies have their own identity and lock status.
+Alpha contains 70 base vehicles and six named, career-only editions. Each model has a name, artwork, resale value, class, rarity, and four integer stats from 1 to 100: Speed, Acceleration, Handling, and Reliability. Owned copies have their own identity and lock status.
 
 | Rarity | Color |
 |---|---|
@@ -51,7 +51,9 @@ The starting wallet holds 60 coins. Race entry is free. Race payouts and the sha
 
 ### 3.1 Upgrader
 
-Select an unlocked owned car and a specific target from the next rarity. A chance upgrade consumes one car on either outcome. A guaranteed exchange consumes a group of unlocked cars of the same rarity. Both require at least one other car to remain in the garage. All inputs and rewards are fictional in-game vehicles. Neither operation changes the coin wallet.
+The optional ×2 Resale mode consumes a single spare car at a fixed 50% chance. Eligible non-Collector targets have 1.5–2 times its resale value. Rare, Epic and Legendary targets require Street, Pro and Elite access respectively. Mythic targets require completing Elite. Boss editions are never targets.
+
+For the two tier-based modes, select an unlocked owned car and a specific target from the next rarity. A chance upgrade consumes one car on either outcome. A guaranteed exchange consumes a group of unlocked cars of the same rarity. Both require at least one other car to remain in the garage. All inputs and rewards are fictional in-game vehicles. Neither operation changes the coin wallet.
 
 Show upgrade values, resale values, the value ratio and exact chance before confirmation. Upgrade values use a separate tier scale. The provisional numbers and Junkyard farming impact are in the [Alpha 0.5 balance report](docs/upgrader-alpha-0.5.md).
 

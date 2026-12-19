@@ -129,11 +129,11 @@ describe('case odds and visual reels', () => {
     }
   });
 
-  it('distributes fifty unique cars across the specified rarity mix and reachable pools', () => {
-    expect(cars).toHaveLength(50);
-    expect(new Set(cars.map((car) => car.id)).size).toBe(50);
-    expect(new Set(cars.map((car) => car.artIndex)).size).toBe(50);
-    expect(rarities.map((rarity) => cars.filter((car) => car.rarity === rarity).length)).toEqual([11, 10, 10, 8, 6, 4, 1]);
+  it('distributes seventy unique cars across the specified rarity mix and reachable pools', () => {
+    expect(cars).toHaveLength(70);
+    expect(new Set(cars.map((car) => car.id)).size).toBe(70);
+    expect(new Set(cars.map((car) => car.artIndex)).size).toBe(70);
+    expect(rarities.map((rarity) => cars.filter((car) => car.rarity === rarity).length)).toEqual([15, 15, 14, 11, 8, 6, 1]);
     expect(new Set(caseIds.flatMap((id) => casePool(id).map((car) => car.id)))).toEqual(new Set(cars.map((car) => car.id)));
   });
 
