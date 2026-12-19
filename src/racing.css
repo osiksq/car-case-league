@@ -18,7 +18,7 @@
 }
 
 .race-disciplines {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: .85rem;
 }
 
@@ -282,3 +282,13 @@
   .race-meter { width: calc(100% - 2.7ch); }
   .race-live-heading .button { padding-inline: .57rem; }
 }
+
+.shift-desk { margin:auto; padding:1.6rem; width:min(92vw,460px); text-align:center; color:white; background:#141820; }
+.shift-desk::backdrop { background:#040609e6; }
+.shift-desk img { width:80%; height:24vh; object-fit:contain; display:block; margin:auto; }
+.shift-desk small { color:var(--lime); font-weight:800; letter-spacing:.15em; }
+.shift-desk p { margin:.6rem 0; color:var(--muted); font-size:.88rem; }
+.shift-desk button { width:100%; touch-action:manipulation; }
+.rev-track { margin:1.5rem 0; height:24px; position:relative; border-radius:.4rem;
+ background:linear-gradient(to right,#384657 72%,var(--lime) 72% 90%,#ec5264 90%); }
+.rev-track i { position:absolute; inset:-5px auto; width:5px; background:white; box-shadow:0 0 5px #000; }

@@ -1,4 +1,4 @@
-export const rarities = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic'] as const;
+export const rarities = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Exotic'] as const;
 export type Rarity = (typeof rarities)[number];
 
 export const classes = ['Street', 'Sport', 'Muscle', 'Track', 'Exotic', 'Classic', 'Collector'] as const;
@@ -10,7 +10,7 @@ export type CarStats = Record<Stat, number>;
 
 export const tactics = ['Safe', 'Balanced', 'Push'] as const;
 export type Tactic = (typeof tactics)[number];
-export type EventId = 'drag' | 'circuit' | 'wet-circuit' | 'endurance';
+export type EventId = 'drag' | 'circuit' | 'wet-circuit' | 'endurance' | 'highway' | 'street';
 
 export interface Car {
   id: string;
@@ -38,6 +38,14 @@ export const events: Record<EventId, { name: string; description: string; weight
     description: 'Standing water and slick corners reward confident handling and a dependable car.',
     weights: { speed: 15, acceleration: 10, handling: 50, reliability: 25 },
     rivalVolatility: 0.07,
+  },
+  highway: {
+    name: 'Highway', description: 'Long straights favor top speed. Keep the throttle pinned.',
+    weights: { speed: 65, acceleration: 20, handling: 5, reliability: 10 },
+  },
+  street: {
+    name: 'Street Race', description: 'Tight blocks and short sprints reward an agile all-rounder.',
+    weights: { speed: 23, acceleration: 28, handling: 32, reliability: 17 },
   },
   endurance: {
     name: 'Endurance',
@@ -219,5 +227,125 @@ export const cars: readonly Car[] = [
   {
     id: 'novaryn-zero', name: 'Novaryn Zero', rarity: 'Mythic', class: 'Exotic',
     stats: { speed: 97, acceleration: 90, handling: 98, reliability: 67 }, resaleValue: 430, artIndex: 39,
+  },
+  {
+    id: 'vostren-76', name: 'Vostren 76', rarity: 'Common', class: 'Classic',
+    stats: { speed: 35, acceleration: 38, handling: 53, reliability: 58 }, resaleValue: 21, artIndex: 40,
+  },
+  {
+    id: 'borvane-estate', name: 'Borvane Estate', rarity: 'Common', class: 'Street',
+    stats: { speed: 32, acceleration: 34, handling: 45, reliability: 71 }, resaleValue: 19, artIndex: 41,
+  },
+  {
+    id: 'raiven-16', name: 'Raiven 1.6', rarity: 'Uncommon', class: 'Sport',
+    stats: { speed: 53, acceleration: 61, handling: 69, reliability: 49 }, resaleValue: 44, artIndex: 42,
+  },
+  {
+    id: 'harten-velo', name: 'Harten Velo', rarity: 'Uncommon', class: 'Street',
+    stats: { speed: 57, acceleration: 54, handling: 60, reliability: 66 }, resaleValue: 41, artIndex: 43,
+  },
+  {
+    id: 'shinari-ts', name: 'Shinari TS', rarity: 'Rare', class: 'Sport',
+    stats: { speed: 63, acceleration: 67, handling: 83, reliability: 60 }, resaleValue: 83, artIndex: 44,
+  },
+  {
+    id: 'krayden-t6', name: 'Krayden T6', rarity: 'Rare', class: 'Sport',
+    stats: { speed: 68, acceleration: 66, handling: 68, reliability: 76 }, resaleValue: 85, artIndex: 45,
+  },
+  {
+    id: 'bramlock-900', name: 'Bramlock 900', rarity: 'Epic', class: 'Muscle',
+    stats: { speed: 85, acceleration: 99, handling: 42, reliability: 45 }, resaleValue: 147, artIndex: 46,
+  },
+  {
+    id: 'vantesso-corsa', name: 'Vantesso Corsa', rarity: 'Legendary', class: 'Track',
+    stats: { speed: 86, acceleration: 81, handling: 93, reliability: 76 }, resaleValue: 230, artIndex: 47,
+  },
+  {
+    id: 'nythera-rift', name: 'Nythera Rift', rarity: 'Mythic', class: 'Exotic',
+    stats: { speed: 100, acceleration: 95, handling: 83, reliability: 64 }, resaleValue: 415, artIndex: 48,
+  },
+  {
+    id: 'calderon-lm64', name: 'Calderon LM64', rarity: 'Exotic', class: 'Collector',
+    stats: { speed: 78, acceleration: 69, handling: 85, reliability: 93 }, resaleValue: 520, artIndex: 49,
+  },
+  {
+    id: 'yedrin-barrow', name: 'Yedrin Barrow', rarity: 'Common', class: 'Street',
+    stats: { speed: 32, acceleration: 42, handling: 39, reliability: 67 }, resaleValue: 19, artIndex: 50,
+  },
+  {
+    id: 'ombrel-postvan', name: 'Ombrel Postvan', rarity: 'Common', class: 'Classic',
+    stats: { speed: 31, acceleration: 36, handling: 48, reliability: 69 }, resaleValue: 20, artIndex: 51,
+  },
+  {
+    id: 'pellune-button', name: 'Pellune Button', rarity: 'Common', class: 'Classic',
+    stats: { speed: 36, acceleration: 44, handling: 54, reliability: 51 }, resaleValue: 23, artIndex: 52,
+  },
+  {
+    id: 'fesket-fold', name: 'Fesket Fold', rarity: 'Common', class: 'Street',
+    stats: { speed: 34, acceleration: 46, handling: 55, reliability: 49 }, resaleValue: 24, artIndex: 53,
+  },
+  {
+    id: 'ternwick-ramble', name: 'Ternwick Ramble', rarity: 'Uncommon', class: 'Street',
+    stats: { speed: 50, acceleration: 48, handling: 57, reliability: 72 }, resaleValue: 38, artIndex: 54,
+  },
+  {
+    id: 'skeldra-scree', name: 'Skeldra Scree', rarity: 'Uncommon', class: 'Sport',
+    stats: { speed: 51, acceleration: 56, handling: 69, reliability: 58 }, resaleValue: 44, artIndex: 55,
+  },
+  {
+    id: 'rudvale-bellows', name: 'Rudvale Bellows', rarity: 'Uncommon', class: 'Muscle',
+    stats: { speed: 60, acceleration: 64, handling: 38, reliability: 52 }, resaleValue: 40, artIndex: 56,
+  },
+  {
+    id: 'esmere-poolwing', name: 'Esmere Poolwing', rarity: 'Uncommon', class: 'Sport',
+    stats: { speed: 52, acceleration: 55, handling: 68, reliability: 55 }, resaleValue: 45, artIndex: 57,
+  },
+  {
+    id: 'luskern-switch', name: 'Luskern Switch', rarity: 'Uncommon', class: 'Street',
+    stats: { speed: 55, acceleration: 58, handling: 58, reliability: 59 }, resaleValue: 41, artIndex: 58,
+  },
+  {
+    id: 'selquay-torc', name: 'Selquay Torc', rarity: 'Rare', class: 'Collector',
+    stats: { speed: 70, acceleration: 61, handling: 64, reliability: 73 }, resaleValue: 82, artIndex: 59,
+  },
+  {
+    id: 'ivrane-needle', name: 'Ivrane Needle', rarity: 'Rare', class: 'Sport',
+    stats: { speed: 64, acceleration: 74, handling: 69, reliability: 54 }, resaleValue: 75, artIndex: 60,
+  },
+  {
+    id: 'myrholt-fen', name: 'Myrholt Fen', rarity: 'Rare', class: 'Track',
+    stats: { speed: 59, acceleration: 64, handling: 81, reliability: 70 }, resaleValue: 80, artIndex: 61,
+  },
+  {
+    id: 'avelune-sundial', name: 'Avelune Sundial', rarity: 'Rare', class: 'Sport',
+    stats: { speed: 72, acceleration: 62, handling: 66, reliability: 72 }, resaleValue: 86, artIndex: 62,
+  },
+  {
+    id: 'cairneth-keel', name: 'Cairneth Keel', rarity: 'Epic', class: 'Track',
+    stats: { speed: 74, acceleration: 71, handling: 91, reliability: 67 }, resaleValue: 134, artIndex: 63,
+  },
+  {
+    id: 'ossavel-lantern', name: 'Ossavel Lantern', rarity: 'Epic', class: 'Collector',
+    stats: { speed: 78, acceleration: 70, handling: 84, reliability: 76 }, resaleValue: 156, artIndex: 64,
+  },
+  {
+    id: 'keldran-ramjet', name: 'Keldran Ramjet', rarity: 'Epic', class: 'Muscle',
+    stats: { speed: 83, acceleration: 92, handling: 49, reliability: 58 }, resaleValue: 137, artIndex: 65,
+  },
+  {
+    id: 'thessan-splitfin', name: 'Thessan Splitfin', rarity: 'Legendary', class: 'Track',
+    stats: { speed: 87, acceleration: 83, handling: 96, reliability: 69 }, resaleValue: 228, artIndex: 66,
+  },
+  {
+    id: 'ystril-longwatch', name: 'Ystril Longwatch', rarity: 'Legendary', class: 'Track',
+    stats: { speed: 86, acceleration: 82, handling: 87, reliability: 83 }, resaleValue: 241, artIndex: 67,
+  },
+  {
+    id: 'ulvaris-daybreak', name: 'Ulvaris Daybreak', rarity: 'Mythic', class: 'Exotic',
+    stats: { speed: 97, acceleration: 96, handling: 82, reliability: 72 }, resaleValue: 385, artIndex: 68,
+  },
+  {
+    id: 'vaelune-slipglass', name: 'Vaelune Slipglass', rarity: 'Mythic', class: 'Exotic',
+    stats: { speed: 95, acceleration: 92, handling: 95, reliability: 71 }, resaleValue: 410, artIndex: 69,
   },
 ];

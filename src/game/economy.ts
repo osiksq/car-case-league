@@ -2,7 +2,6 @@ import type { LeagueId } from './career';
 
 export const economy = {
   startingCoins: 60,
-  junkyardCooldownMs: 60_000,
   raceRewardCooldownMs: 60_000,
   freeRaceWin: 18,
   lossReward: 0,
@@ -11,6 +10,8 @@ export const economy = {
     street: { firstWin: 575, replayWin: 105 },
     pro: { firstWin: 1_700, replayWin: 190 },
     elite: { firstWin: 3_800, replayWin: 420 },
+    master: { firstWin: 4_200, replayWin: 420 },
+    legend: { firstWin: 4_600, replayWin: 420 },
   } satisfies Record<LeagueId, { firstWin: number; replayWin: number }>,
 };
 

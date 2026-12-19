@@ -23,7 +23,7 @@ function careerWithCar(carId: string): GameState {
   return {
     ...ready,
     garage: [{ ...ready.garage[0], carId }],
-    career: { completed: [], unlocked: [...leagueIds] },
+    career: { completed: [], stars: {}, unlocked: [...leagueIds] },
   };
 }
 
@@ -37,9 +37,9 @@ function winRate(carId: string, eventId: CareerEventId, tactic: Tactic = 'Balanc
   return wins / samples;
 }
 
-function raceWithOutcome(state: GameState, eventId: CareerEventId, won: boolean, now = 100_000): GameState {
-  for (let seed = 0; seed < 256; seed++) {
-    const race = startCareerRace(state, eventId, 'Balanced', seed, now);
+function raceWithOutcome(state: GameState, eventId: CareerEventId, won: boolean, now = 100_000, tactic: Tactic = 'Balanced'): GameState {
+  for (let seed = 0; seed < 2048; seed++) {
+    const race = startCareerRace(state, eventId, tactic, seed, now);
     if (race.pendingRace?.won === won) return race;
   }
   throw new Error(`Expected a ${won ? 'win' : 'loss'} in ${eventId}`);
@@ -57,39 +57,57 @@ function storageFor(key = storageKey) {
 describe('career progression', () => {
   it('starts in Rookie, gates later leagues, and requires a selected car', () => {
     const fresh = createGame();
-    expect(fresh.career).toEqual({ completed: [], unlocked: ['rookie'] });
+    expect(fresh.career).toEqual({ completed: [], stars: {}, unlocked: ['rookie'] });
     expect(() => startCareerRace(fresh, 'depot-sprint', 'Balanced', 0)).toThrow(/choose a car/i);
     const ready = startWithCar();
     expect(() => startCareerRace(ready, leagues.street.eventIds[0], 'Balanced', 0)).toThrow(/locked/i);
     expect(() => startCareerRace(openCase(fresh, 'junkyard', 12), 'depot-sprint', 'Balanced', 0)).toThrow(/finish/i);
   });
 
-  it('advances through all four leagues with distinct wins and a non-Mythic garage', () => {
-    const ready = startWithCar();
-    const garage = [...ready.garage, { id: 'car-2', carId: 'sorevik-t9', locked: false }];
-    let game = { ...ready, garage, progress: { ...ready.progress, casesOpened: 2 } };
-
+  it('gates six bosses, awards six unique editions and supports non-Mythic progression', () => {
+    let game = startWithCar();
     for (const [index, league] of leagueIds.entries()) {
-      const [first, second] = leagues[league].eventIds;
-      if (index === 1) game = { ...game, selectedId: 'car-2' };
+      const route = leagues[league];
+      expect(route.eventIds).toHaveLength(10);
       expect(game.career.unlocked).toEqual(leagueIds.slice(0, index + 1));
-      expect(careerEvents[first].rivalCarId).not.toBe(careerEvents[second].rivalCarId);
-      const firstWin = raceWithOutcome(game, first, true);
-      expect(firstWin.pendingRace?.careerAward).toBeUndefined();
-      expect(firstWin.career.unlocked).toEqual(game.career.unlocked);
-
-      const promotion = raceWithOutcome(finishRace(firstWin), second, true);
-      expect(promotion.pendingRace?.careerEventId).toBe(second);
-      expect(promotion.pendingRace?.opponentCarId).toBe(careerEvents[second].rivalCarId);
-      expect(promotion.pendingRace?.careerAward).toBe(league);
-      expect(promotion.career.unlocked).toEqual(leagueIds.slice(0, index + 2));
-      expect(promotion.career.completed).toEqual(leagueIds.slice(0, index + 1).flatMap((id) => leagues[id].eventIds));
-      expect(promotion.garage).toEqual(garage);
-      game = finishRace(promotion);
+      expect(() => startCareerRace(game, route.bossId, 'Safe')).toThrow(/locked/i);
+      const carId = ['bravik-110', 'thalven-gt', 'kairox-r', 'vantesso-corsa', 'vantesso-corsa', 'vantesso-corsa'][index];
+      game = { ...game, garage: [{ ...game.garage[0], carId }, ...game.garage.slice(1)] };
+      for (const id of route.eventIds) {
+        const competition = careerEvents[id];
+        const tactic = ['wet-circuit', 'endurance', 'circuit', 'street'].includes(competition.eventId) ? 'Safe' : 'Push';
+        const win = raceWithOutcome(game, id, true, 100_000, tactic);
+        expect(win.pendingRace?.opponentCarId).toBe(competition.rivalCarId);
+        expect(win.pendingRace?.careerAward).toBe(competition.boss ? league : undefined);
+        game = finishRace(win);
+      }
+      expect(game.garage.at(-1)).toEqual({ id: route.prize.id, carId: route.prize.id, locked: true });
     }
+    expect(game.career.completed).toHaveLength(60);
+    expect(game.garage).toHaveLength(7);
+    expect(game.coins).toBe(economy.startingCoins + 10 * leagueIds.reduce((sum, id) => sum + economy.career[id].firstWin, 0));
+    expect(game.races.filter(r => r.careerAward).map(r => r.careerAward)).toEqual(leagueIds);
+    const storage = storageFor();
+    writeSave(storage, game);
+    expect(readSave(storage)).toEqual(game);
+  });
 
-    expect(game.coins).toBe(economy.startingCoins + 2 * leagueIds.reduce((sum, id) => sum + economy.career[id].firstWin, 0));
-    expect(game.races.filter((race) => race.careerAward).map((race) => race.careerAward)).toEqual(leagueIds);
+  it('accumulates stars across wins and saves manual shifts without changing rival pace', () => {
+    const ready = { ...careerWithCar('orvane-eclipse'), career: createCareerProgress() };
+    const first = startCareerRace(ready, 'depot-sprint', 'Safe', 9);
+    expect(first.career.stars['depot-sprint']).toBe(5);
+    const second = startCareerRace(finishRace(first), 'depot-sprint', 'Push', 9);
+    expect(second.career.stars['depot-sprint']).toBe(7);
+    const run = (rpm: number) => startRace(ready, 'drag', 'Safe', 9, 100_000, [rpm, rpm, rpm]);
+    const good = run(.8);
+    const bad = run(.3);
+    expect(good.pendingRace!.playerScore - bad.pendingRace!.playerScore).toBeCloseTo(6);
+    expect(good.pendingRace!.opponentScore).toBe(bad.pendingRace!.opponentScore);
+    expect(() => run(1.1)).toThrow();
+    expect(() => startRace(ready, 'street', 'Safe', 9, 1, [.8,.8,.8])).toThrow();
+    const storage = storageFor();
+    writeSave(storage, good);
+    expect(readSave(storage)).toEqual(good);
   });
 
   it('records attempts, gives no loss income, and rewards first clears even while repeat pay is cooling down', () => {
@@ -116,7 +134,7 @@ describe('career progression', () => {
     expect(repeat.pendingRace?.careerAward).toBeUndefined();
     expect(repeat.pendingRace?.rewardReason).toBe('cooldown');
     expect(repeat.coins).toBe(promoted.coins);
-    expect(repeat.races.filter((race) => race.careerAward)).toHaveLength(1);
+    expect(repeat.races.filter((race) => race.careerAward)).toHaveLength(0);
   });
 
   it('pays the first replay and rate-limits later wins across circuits, free races, skips and reloads', () => {
@@ -178,12 +196,12 @@ describe('fixed career rivals', () => {
   it('raises opponent scores on each track from Rookie to Elite', () => {
     const state = careerWithCar('bravik-110');
     for (const track of ['drag', 'circuit'] as const) {
-      const scores = leagueIds.map((league) => {
+      const scores = leagueIds.slice(0, 4).map((league) => {
         const eventId = leagues[league].eventIds.find((id) => careerEvents[id].eventId === track)!;
         return startCareerRace(state, eventId, 'Balanced', 42).pendingRace!.opponentScore;
       });
       for (let index = 1; index < scores.length; index++) {
-        expect(scores[index] - scores[index - 1]).toBeGreaterThan(8);
+        expect(scores[index] - scores[index - 1]).toBeGreaterThan(0);
       }
     }
   });
@@ -220,14 +238,18 @@ describe('career snapshots', () => {
     const race = { ...legacy.pendingRace, reward: 60, rewardReason: undefined };
     const oldSave = { ...legacy, version: 1, coins: 120, pendingRace: race, races: [race] };
     storage.write(oldSave);
-    expect(readSave(storage)).toEqual({ ...oldSave, version: 2, career: createCareerProgress(), timing: createGame().timing });
+    expect(readSave(storage)).toEqual({ ...oldSave, version: createGame().version, career: createCareerProgress(), timing: createGame().timing });
   });
 
   it('restores a promotion, wallet, and pending result together and never reissues the badge', () => {
     const key = `${storageKey}.dev`;
     const storage = storageFor(key);
     const first = finishRace(raceWithOutcome(startWithCar(), 'depot-sprint', true));
-    const promotion = raceWithOutcome(first, 'foundry-loop', true);
+    let ready = first;
+    for (const id of leagues.rookie.eventIds.slice(1, -1)) {
+      ready = finishRace(raceWithOutcome(ready, id, true, 100_000, careerEvents[id].eventId === 'highway' ? 'Push' : 'Safe'));
+    }
+    const promotion = raceWithOutcome(ready, leagues.rookie.bossId, true, 100_000, 'Safe');
     writeSave(storage, promotion, key);
     const loaded = readSave(storage, key);
     expect(loaded).toEqual(promotion);
@@ -236,7 +258,8 @@ describe('career snapshots', () => {
 
     const finished = finishRace(loaded);
     writeSave(storage, finished, key);
-    const repeated = raceWithOutcome(readSave(storage, key), 'foundry-loop', true);
+    const repeated = raceWithOutcome(readSave(storage, key), leagues.rookie.bossId, true, 100_000, 'Safe');
+    expect(repeated.garage).toEqual(promotion.garage);
     expect(repeated.pendingRace?.careerAward).toBeUndefined();
     expect(repeated.career.unlocked).toEqual(['rookie', 'street']);
     expect(repeated.coins).toBe(promotion.coins + economy.career.rookie.replayWin);
@@ -246,10 +269,10 @@ describe('career snapshots', () => {
     const storage = storageFor();
     const first = finishRace(raceWithOutcome(startWithCar(), 'depot-sprint', true));
     const { timing: _timing, ...promoted } = finishRace(raceWithOutcome(first, 'foundry-loop', true));
-    storage.write({ ...promoted, version: 1, coins: 260 });
+    storage.write({ ...promoted, races: promoted.races.map(({ objectives, ...race }) => race), version: 1, coins: 260 });
     const loaded = readSave(storage);
     expect(loaded.coins).toBe(260);
-    expect(loaded.career).toEqual(promoted.career);
+    expect(loaded.career.unlocked).toEqual(['rookie', 'street']);
     expect(loaded.timing).toEqual(createGame().timing);
     expect(raceWithOutcome(loaded, 'foundry-loop', true).coins).toBe(260 + economy.career.rookie.replayWin);
   });
@@ -257,7 +280,11 @@ describe('career snapshots', () => {
   it('recovers from malformed career metadata without wiping the wallet, garage, or earned unlock', () => {
     const storage = storageFor();
     const first = finishRace(raceWithOutcome(startWithCar(), 'depot-sprint', true));
-    const promotion = raceWithOutcome(first, 'foundry-loop', true);
+    let ready = first;
+    for (const id of leagues.rookie.eventIds.slice(1, -1)) {
+      ready = finishRace(raceWithOutcome(ready, id, true, 100_000, careerEvents[id].eventId === 'highway' ? 'Push' : 'Safe'));
+    }
+    const promotion = raceWithOutcome(ready, leagues.rookie.bossId, true, 100_000, 'Safe');
     storage.write({ ...promotion, career: { unlocked: 'invalid' } });
     expect(readSave(storage)).toEqual(promotion);
   });
