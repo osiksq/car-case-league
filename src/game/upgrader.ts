@@ -1,3 +1,4 @@
+import { allCars } from './career';
 import { cars, rarities, type Rarity } from './config';
 import { createRandom } from './random';
 import type { OwnedCar } from './save';
@@ -49,7 +50,7 @@ export const tradeCounts: Readonly<Partial<Record<Rarity, number>>> = {
   Mythic: 10,
 };
 
-const carById = new Map(cars.map((car) => [car.id, car]));
+const carById = new Map(allCars.map((car) => [car.id, car]));
 const chanceEfficiencyBps = 8_000;
 const basisPoints = 10_000;
 
@@ -77,7 +78,7 @@ export function quoteUpgrade(garage: readonly OwnedCar[], selection: UpgradeSele
   if (source.rarity === 'Exotic') return reject('Exotic cars are already at the highest rarity.');
   if (sources.some((car) => car?.rarity !== source.rarity)) return reject('Choose cars of the same rarity for a trade.');
   if (!garage.some(({ id }) => !sourceIds.has(id))) return reject('Keep at least one spare car in your garage.');
-  if (!target) return reject('Choose a target from the next rarity.');
+  if (!target || !cars.includes(target)) return reject('Choose a target from the next rarity.');
   if (!nextTier) return reject('The target must be exactly one rarity higher.');
   if (chosen.length !== required) return reject(`Select exactly ${required} ${source.rarity} ${required === 1 ? 'car' : 'cars'}.`);
   return { ...quote, valid: true };

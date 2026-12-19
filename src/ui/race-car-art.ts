@@ -52,6 +52,14 @@ const silhouetteProfiles: readonly number[][] = [
   [4,58,5,53,8,45,12,40,17,36,22,34,28,32,38,33,48,35,45,33,42,33,42,31,44,29,46,31,49,27,53,19,56,18,63,17,72,17,78,18,83,21,88,28,91,28,95,30,97,34,97,42,96,46,95,53,94,58,91,63,87,65,84,64,83,61,65,69,63,75,59,79,54,80,51,77,50,74,45,75,26,75,16,73,10,70,7,67,5,64],
 ];
 
+export function carClipPath(index: number) {
+  const contour = silhouetteProfiles[index];
+  if (!contour) return 'none';
+  const points = [];
+  for (let i = 0; i < contour.length; i += 2) points.push(contour[i] + '% ' + contour[i + 1] + '%');
+  return 'polygon(' + points.join(',') + ')';
+}
+
 export function useCarImage(element: HTMLImageElement | null) {
   let sprite: HTMLCanvasElement | undefined;
   const contour = silhouetteProfiles[Number(element?.dataset.artIndex)];

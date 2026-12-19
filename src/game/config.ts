@@ -10,7 +10,7 @@ export type CarStats = Record<Stat, number>;
 
 export const tactics = ['Safe', 'Balanced', 'Push'] as const;
 export type Tactic = (typeof tactics)[number];
-export type EventId = 'drag' | 'circuit' | 'wet-circuit' | 'endurance';
+export type EventId = 'drag' | 'circuit' | 'wet-circuit' | 'endurance' | 'highway' | 'street';
 
 export interface Car {
   id: string;
@@ -38,6 +38,14 @@ export const events: Record<EventId, { name: string; description: string; weight
     description: 'Standing water and slick corners reward confident handling and a dependable car.',
     weights: { speed: 15, acceleration: 10, handling: 50, reliability: 25 },
     rivalVolatility: 0.07,
+  },
+  highway: {
+    name: 'Highway', description: 'Long straights favor top speed. Keep the throttle pinned.',
+    weights: { speed: 65, acceleration: 20, handling: 5, reliability: 10 },
+  },
+  street: {
+    name: 'Street Race', description: 'Tight blocks and short sprints reward an agile all-rounder.',
+    weights: { speed: 23, acceleration: 28, handling: 32, reliability: 17 },
   },
   endurance: {
     name: 'Endurance',

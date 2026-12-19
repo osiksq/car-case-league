@@ -33,7 +33,7 @@ async function savedState(page: Page) {
   return page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), storageKey);
 }
 
-test('four free disciplines show the opponent used by the saved race', async ({ page }) => {
+test('six free disciplines show the opponent used by the saved race', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const button = await prepareRace(page, 'drag');
   for (const event of Object.keys(events) as EventId[]) {
@@ -191,4 +191,24 @@ test('race audio follows the start, pauses with the scene, and stops on Skip Rac
   await expect(html).not.toHaveAttribute('data-countdown-sound', 'true');
   await expect(html).not.toHaveAttribute('data-start-sound', 'true');
   await button('Skip Race').click();
+});
+
+test('manual drag accepts tap and keyboard shifts and persists a single result', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const button = await prepareRace(page, 'drag');
+  await button('Gearbox · Automatic').click();
+  await button('Start Race').click();
+  const panel = page.getByRole('dialog', { name: 'Manual Drag Race' });
+  await expect(panel).toBeVisible();
+  for (const gear of [1, 2, 3]) {
+    await expect(panel.locator('h2')).toHaveText(new RegExp('Gear ' + gear + '.*[2-9][0-9]%'));
+    if (gear === 2) await page.keyboard.press('Space');
+    else await button('Shift up').click();
+  }
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText(/Manual · .*points/)).toBeVisible();
+  const saved = await savedState(page);
+  expect(saved.pendingRace.shifts).toHaveLength(3);
+  await page.reload();
+  expect((await savedState(page)).races).toEqual(saved.races);
 });

@@ -1,6 +1,6 @@
 # Car Case League — Game Design Document
 
-- **Version:** Alpha 0.5 · Upgrader Update
+- **Version:** Alpha 0.6 · Road to Glory
 - **Platform:** Desktop and mobile web
 - **Audience:** Casual browser players · English interface
 
@@ -14,7 +14,7 @@ Coins are earned in-game. The game has no coin purchases, real-money rewards, be
 
 ## 2. Vehicle catalog and garage
 
-Alpha contains 50 unique vehicles. Each model has a name, artwork, resale value, class, rarity, and four integer stats from 1 to 100: Speed, Acceleration, Handling, and Reliability. Owned copies have their own identity and lock status.
+Alpha contains 50 base vehicles and six named, career-only editions. Each model has a name, artwork, resale value, class, rarity, and four integer stats from 1 to 100: Speed, Acceleration, Handling, and Reliability. Owned copies have their own identity and lock status.
 
 | Rarity | Color |
 |---|---|
@@ -65,33 +65,39 @@ Select an owned car and a tactic before entering a one-on-one auto race. Safe fa
 |---|---:|---:|---:|---:|
 | Drag Race | 20% | 60% | 15% | 5% |
 | Circuit Race | 35% | 15% | 40% | 10% |
+| Highway | 65% | 20% | 5% | 10% |
+| Street Race | 23% | 28% | 32% | 17% |
+| Wet Circuit | 15% | 10% | 50% | 25% |
+| Endurance | 20% | 10% | 20% | 50% |
+
+Drag Race defaults to automatic. With the optional manual gearbox, tap Shift up or press Space three times during the timed launch. Each shift within 72–90% of the rev range adds one point. Early, late and missed shifts cost one point each. Once all inputs are collected the result is committed before the skippable race replay. Reduced Motion bypasses the replay. Automatic mode requires no timed input.
 
 Calculate the outcome and intermediate progress phases before the animation. In a free race, match a rival whose baseline score for the track differs by at most 2% of the pair's average score. The rival can use the same model if no distinct car offers a close match.
 
-The score combines weighted stats and tactic effects with seeded variation of up to ±1% for Safe, ±2% for Balanced, and ±3% for Push. The rival uses Balanced variation. Equal rounded scores are settled by a seeded tie-break. The race view shows both cars and progress bars for approximately 12–15 seconds. The player can skip to the same result at any time and see a breakdown of the outcome and the coin reward.
+The score combines weighted stats and tactic effects with seeded variation of up to ±1% for Safe, ±2% for Balanced, and ±3% for Push. Free rivals use Balanced variation unless a discipline sets a wider range. Career rivals have event-specific variation. Equal rounded scores are settled by a seeded tie-break. The race view shows both cars and progress bars for roughly 9–17 seconds of driving. The player can skip to the same result at any time and see a breakdown of the outcome and the coin reward.
 
 ### 4.1 Career
 
-The Career screen shows the current league, event clears, promotion rules, and league rewards. Start in Rookie League. Win both distinct competitions in a league to earn its crest and unlock the next league. Completing Elite earns the final crest. Free races, repeat wins, losses, and coin spending do not advance the career.
+Each of six leagues has nine open qualifiers followed by a boss. Win every qualifier in any order to challenge the boss. The first boss win unlocks the following league and grants its crest and a locked special edition of the rival's car. Editions use the original body with three additional reliability points. They cannot drop from cases or be selected as Upgrader targets. Unlocking and selling or consuming one is permanent. Replaying a boss never reissues the car.
 
-| League | Competitions | One-time reward |
-|---|---|---|
-| Rookie | Depot Sprint and Foundry Loop | Rookie Crest and access to Street League |
-| Street | Neon Straight and Harbor Loop | Street Crest and access to Pro League |
-| Pro | Apex Sprint and Ridge Circuit | Pro Crest and access to Elite League |
-| Elite | Crown Sprint and Summit Circuit | Elite Crest |
+Each event awards up to three stars across wins. Earn one for winning, one for winning with the displayed tactic and one for winning by at least one full score point. Objectives persist independently across retries. Stars are optional for promotion.
 
-Career competitions use the existing Drag and Circuit rules and automatic race animation. A rival's base score is the track-weighted score of their own car multiplied by the event's pace factor. Seeded variation uses a fixed range for each event. The same competition and seed give the same rival score for every player car and tactic. Both tracks get progressively stronger rivals from Rookie to Elite.
+| League | Boss | Final | Garage edition | First win / replay coins |
+|---|---|---|---|---:|
+| Rookie | Juno Pike | Street Race | Merovar Sprint · Dockside | 190 / 48 |
+| Street | Kira West | Drag Race | Thalven GT · Neon | 575 / 105 |
+| Pro | Silas Reed | Circuit Race | Nivaro GTX · Summit | 1,700 / 190 |
+| Elite | Vera Frost | Highway | Vantesso Corsa · Crown | 3,800 / 420 |
+| Master | Rook Tan | Wet Circuit | Orvane Eclipse · Tempest | 4,200 / 420 |
+| Legend | Ash Vega | Endurance | Nythera Rift · Eclipse | 4,600 / 420 |
 
-Either Common starter can clear Rookie. Higher leagues favor stronger cars and track specialists. Elite leaves room for a competitive Legendary car and for a Mythic car to lose. Every owned car can enter every unlocked competition, and a competition can be retried or replayed. Free races remain a way to earn coins and improve the garage.
-
-Free races remain available in Race Control. Career races use the same standard win and loss payments as free races, including replays. Promotions award crests and access to competitions without a coin bonus. The career configuration defines the leagues, events, rivals, difficulty, and crests.
+Each competition uses a fixed rival model, pace multiplier and seeded variation independent of the player's vehicle. All owned cars remain eligible. The first win in each event pays immediately. Replays and free races retain the shared payout cooldown. Losses pay zero. See the [career simulation](docs/road-to-glory.md).
 
 ## 5. Progress, accessibility, and recovery
 
 Store wallet, owned cars, selection, race results, and counters as a versioned localStorage snapshot. A case purchase records its cost and car together. A race records its result and reward together. Reload during either animation recovers the saved result without re-rolling, losing a car, or applying the reward twice.
 
-Keep the career's cleared competitions and unlocked leagues in the same snapshot as the race outcome and wallet. A league crest is earned once. A pending result can show the same promotion after reload without granting a second reward. Saves from Alpha 0.1 retain their inventory, wallet, and race history and start in Rookie League. Keep competition IDs and league assignments stable for existing saves.
+Keep the career's cleared competitions and unlocked leagues in the same snapshot as the race outcome and wallet. A league crest is earned once. A pending result can show the same promotion after reload without granting a second reward. Saves from Alpha 0.1 retain their inventory, wallet, and race history and start in Rookie League. Version 4 rebuilds stars and unlocks from recorded wins, preserving existing race IDs, promotions, case inventory and v3 upgrades. A legacy Elite crest does not skip the new Master gate.
 
 Support touch and keyboard interaction, readable rarity labels, and the browser's reduced-motion preference. A confirmed reset starts a fresh save. No account is required.
 
@@ -99,14 +105,14 @@ Support touch and keyboard interaction, readable rarity labels, and the browser'
 
 TypeScript owns game rules and state. Vite builds the static application, and HTML/CSS with browser animation APIs render the Alpha interface. Consider Phaser if future effects warrant a game renderer. No backend is required for Alpha.
 
-- Vitest verifies economy, case odds, deterministic racing, save integrity, and promotion across all four leagues.
+- Vitest verifies economy, case odds, deterministic racing, save integrity, and promotion across all six leagues.
 - Playwright checks the browser flow on desktop and at a mobile viewport, including interrupted reveals, promotions, and career replays.
 - GitHub Actions builds the app and runs the tests. The production base for GitHub Pages is `/car-case-league/`. Public publication requires separate approval.
 
-**Alpha acceptance:** Start with a clean save, open the free case, inspect the garage, complete a race, use the reward to buy a second case, and reload without losing or duplicating progress. Win two Rookie competitions, confirm the Street unlock and Rookie Crest after reload, and replay a completed event without earning the crest again. Build and automated checks pass.
+**Alpha acceptance:** Start with a clean save, open the free case, inspect the garage, complete a race, use the reward to buy a second case, and reload without losing or duplicating progress. Win nine Rookie qualifiers and defeat Juno Pike, confirm the Street unlock and Rookie Crest after reload, and replay a completed event without earning the crest again. Build and automated checks pass.
 
 ## 7. Deferred decisions
 
-Championships, complex tuning, multiplayer, ads, and payments are outside Alpha. Weather and endurance races, class-restricted events, and larger catalogs are candidates for later design review.
+Complex tuning, multiplayer, ads, and payments are outside Alpha. Class-restricted events, and larger catalogs are candidates for later design review.
 
 Session length, onboarding completion, and return rates remain design hypotheses. Validate release constraints and metrics before any CrazyGames submission. See the [Basic Launch guide](https://docs.crazygames.com/resources/basic-launch-metrics/) and [technical requirements](https://docs.crazygames.com/requirements/technical/).

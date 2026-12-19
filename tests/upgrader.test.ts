@@ -116,11 +116,18 @@ describe('Upgrader', () => {
     expect(opened.garage.map(({ id }) => id)).toEqual(['car-3', 'car-4']);
   });
 
+  it('migrates an in-flight v3 upgrade and excludes prize editions from targets', () => {
+    const ready = stocked(2);
+    const pending = startUpgrade(ready, chance, 7);
+    expect(restore({ ...pending, version: 3 })).toEqual(pending);
+    expect(() => startUpgrade(ready, { ...chance, targetId: 'edition-rookie' }, 7)).toThrow();
+  });
+
   it.each([1, 2])('migrates v%s wallets, selection, locks, and pending cases', (version) => {
     const { upgrades: _history, pendingUpgrade: _pending, ...base } = stocked(2);
     const garage = base.garage.map((car) => ({ ...car, locked: true }));
     const existing = { ...base, version, garage, pendingCase: 'car-1', pendingCaseType: 'street' };
     const migrated = restore(existing);
-    expect(migrated).toEqual({ ...existing, version: 3, upgrades: [], pendingUpgrade: null });
+    expect(migrated).toEqual({ ...existing, version: 4, upgrades: [], pendingUpgrade: null });
   });
 });

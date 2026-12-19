@@ -1,6 +1,7 @@
-import { cars, events, stats, tactics, type EventId, type Tactic } from './config';
+import { allCars } from './career';
+import { events, stats, tactics, type EventId, type Tactic } from './config';
 import {
-  careerEvents, completeCareerEvent, createCareerProgress, isCareerEventId,
+  canEnter, objectives, leagues, leagueIds, careerEvents, completeCareerEvent, createCareerProgress, isCareerEventId,
   type CareerEvent, type CareerEventId, type CareerProgress,
 } from './career';
 import { casePrice, cases, drawCaseReward, type CaseId } from './cases';
@@ -11,8 +12,8 @@ import { quoteUpgrade, rollUpgrade, type UpgradeResult, type UpgradeSelection } 
 export type { RaceResult } from './race';
 
 export const storageKey = 'car-case-league.save';
-const saveVersion = 3;
-const carById = new Map(cars.map((car) => [car.id, car]));
+const saveVersion = 4;
+const carById = new Map(allCars.map((car) => [car.id, car]));
 
 export interface OwnedCar {
   id: string;
@@ -159,7 +160,7 @@ export function sellCar(state: GameState, id: string): GameState {
 export function raceRewardPreview(state: GameState, careerEventId?: CareerEventId, now = gameClockNow()) {
   const competition = careerEventId && careerEvents[careerEventId];
   const rewards = competition ? economy.career[competition.leagueId] : undefined;
-  const firstWin = competition && state.career.unlocked.includes(competition.leagueId)
+  const firstWin = competition && canEnter(state.career, competition)
     && !state.career.completed.includes(competition.id) ? rewards?.firstWin ?? 0 : 0;
   return {
     firstWin,
@@ -168,18 +169,18 @@ export function raceRewardPreview(state: GameState, careerEventId?: CareerEventI
   };
 }
 
-export function startRace(state: GameState, eventId: EventId, tactic: Tactic, seed?: number, now = gameClockNow()): GameState {
-  return raceSession(state, eventId, tactic, seed, now);
+export function startRace(state: GameState, eventId: EventId, tactic: Tactic, seed?: number, now = gameClockNow(), shifts?: number[]): GameState {
+  return raceSession(state, eventId, tactic, seed, now, undefined, shifts);
 }
 
-export function startCareerRace(state: GameState, id: CareerEventId, tactic: Tactic, seed?: number, now = gameClockNow()): GameState {
+export function startCareerRace(state: GameState, id: CareerEventId, tactic: Tactic, seed?: number, now = gameClockNow(), shifts?: number[]): GameState {
   if (!isCareerEventId(id)) throw new Error('Choose a valid career competition.');
   const event = careerEvents[id];
-  if (!state.career.unlocked.includes(event.leagueId)) throw new Error('This career league is locked.');
-  return raceSession(state, event.eventId, tactic, seed, now, event);
+  if (!canEnter(state.career, event)) throw new Error('This career league is locked.');
+  return raceSession(state, event.eventId, tactic, seed, now, event, shifts);
 }
 
-function raceSession(state: GameState, eventId: EventId, tactic: Tactic, seed: number | undefined, now: number, competition?: CareerEvent): GameState {
+function raceSession(state: GameState, eventId: EventId, tactic: Tactic, seed: number | undefined, now: number, competition?: CareerEvent, shifts?: number[]): GameState {
   requireIdle(state);
   const owned = requireOwnedCar(state, state.selectedId);
   const car = carById.get(owned.carId);
@@ -196,7 +197,7 @@ function raceSession(state: GameState, eventId: EventId, tactic: Tactic, seed: n
     }
     : undefined;
   const racesCompleted = state.progress.racesCompleted + 1;
-  const result = simulateRace(`race-${racesCompleted}`, eventId, tactic, car, seed, rival);
+  const result = simulateRace(`race-${racesCompleted}`, eventId, tactic, car, seed, rival, shifts);
   const payout = raceRewardPreview(state, competition?.id, now);
   let reward = economy.lossReward;
   let rewardReason: NonNullable<RaceResult['rewardReason']> = 'loss';
@@ -211,19 +212,22 @@ function raceSession(state: GameState, eventId: EventId, tactic: Tactic, seed: n
       rewardReason = 'cooldown';
     }
   }
+  const mask = competition && result.won ? objectives(competition, tactic, result.playerScore - result.opponentScore) : 0;
   const { progress: career, award } = competition && result.won
-    ? completeCareerEvent(state.career, competition.id)
+    ? completeCareerEvent(state.career, competition.id, mask)
     : { progress: state.career, award: undefined };
+  const prize = award && leagues[award].prize;
   const race: RaceResult = {
     ...result, reward, rewardReason,
-    ...(competition ? { careerEventId: competition.id } : {}),
-    ...(award ? { careerAward: award } : {}),
+    ...(competition ? { careerEventId: competition.id, objectives: mask } : {}),
+    ...(award ? { careerAward: award, prizeId: prize?.id } : {}),
   };
   const lastSeenAt = Math.max(state.timing.lastSeenAt, now);
 
   // Commit the result, wallet and career progression before showing the reveal.
   return {
     ...state,
+    garage: prize ? [...state.garage, { id: prize.id, carId: prize.id, locked: true }] : state.garage,
     coins: state.coins + race.reward,
     progress: { ...state.progress, racesCompleted },
     career,
@@ -258,7 +262,8 @@ function isCarId(value: unknown): value is string {
 }
 
 function isOwnedCar(value: unknown): value is OwnedCar {
-  return isObject(value) && typeof value.id === 'string' && /^(car|upgrade)-[1-9]\d*$/.test(value.id)
+  return isObject(value) && typeof value.id === 'string' && (/^(car|upgrade)-[1-9]\d*$/.test(value.id)
+      || leagueIds.some(id => leagues[id].prize.id === value.id && value.id === value.carId))
     && isCarId(value.carId) && typeof value.locked === 'boolean';
 }
 
@@ -283,6 +288,8 @@ function isRaceResult(value: unknown): value is RaceResult {
     && tactics.some((tactic) => tactic === value.tactic)
     && isCarId(value.playerCarId) && isCarId(value.opponentCarId) && typeof value.won === 'boolean'
     && isCount(value.reward) && isNumberInRange(value.playerScore, 120) && isNumberInRange(value.opponentScore, 120)
+    && (value.shifts === undefined || (value.eventId === 'drag' && Array.isArray(value.shifts)
+      && value.shifts.length === 3 && value.shifts.every(shift => isNumberInRange(shift, 1))))
     && typeof value.explanation === 'string'
     && Array.isArray(value.phases) && value.phases.length >= 2 && value.phases.every(isRacePhase);
 }
@@ -302,25 +309,26 @@ function isUpgradeResult(value: unknown): value is UpgradeResult {
 }
 
 type StoredGame = Omit<GameState, 'career' | 'version' | 'timing' | 'upgrades' | 'pendingUpgrade'> & { timing?: unknown } & (
-  { version: 1 | 2 } | Pick<GameState, 'version' | 'upgrades' | 'pendingUpgrade'>
+  { version: 1 | 2 } | ({ version: 3 | typeof saveVersion } & Pick<GameState, 'upgrades' | 'pendingUpgrade'>)
 );
 
 function isSave(value: unknown): value is StoredGame {
-  if (!isObject(value) || (value.version !== 1 && value.version !== 2 && value.version !== saveVersion) || !isCount(value.coins)) return false;
+  if (!isObject(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== saveVersion) || !isCount(value.coins)) return false;
   if (!isObject(value.progress) || !isCount(value.progress.casesOpened) || !isCount(value.progress.racesCompleted)) return false;
   if (!Array.isArray(value.garage) || !value.garage.every(isOwnedCar)) return false;
   if (!Array.isArray(value.races) || !value.races.every(isRaceResult)) return false;
   const garageIds = new Set(value.garage.map(({ id }) => id));
   const { casesOpened, racesCompleted } = value.progress;
-  const upgrades: UpgradeResult[] = value.version === saveVersion && Array.isArray(value.upgrades) ? value.upgrades : [];
-  if (value.version === saveVersion && (!Array.isArray(value.upgrades)
+  const upgrades: UpgradeResult[] = (value.version === 3 || value.version === saveVersion) && Array.isArray(value.upgrades) ? value.upgrades : [];
+  if ((value.version === 3 || value.version === saveVersion) && (!Array.isArray(value.upgrades)
     || upgrades.some((result, index) => !isUpgradeResult(result) || result.id !== `upgrade-${index + 1}`))) return false;
   if (garageIds.size !== value.garage.length || value.garage.some(({ id, carId }) => {
     if (id.startsWith('car-')) return Number(id.slice(4)) > casesOpened;
+    if (id.startsWith('edition-')) return false;
     const upgrade = upgrades[Number(id.slice('upgrade-'.length)) - 1];
     return !upgrade?.success || upgrade.targetId !== carId;
   })) return false;
-  if (value.version === saveVersion && value.pendingUpgrade !== null) {
+  if ((value.version === 3 || value.version === saveVersion) && value.pendingUpgrade !== null) {
     const last = upgrades.at(-1);
     if (!isObject(value.pendingUpgrade) || !last || value.pendingUpgrade.id !== last.id
       || value.pendingCase !== null || value.pendingRace !== null
@@ -371,7 +379,8 @@ export function readSave(
     const races = value.races.map(({ careerEventId, careerAward: _award, ...race }): RaceResult => {
       if (race.breakdown !== undefined && !isValidBreakdown(race.breakdown)) delete race.breakdown;
       if (!isCareerEventId(careerEventId) || careerEvents[careerEventId].eventId !== race.eventId) return race;
-      const completion = race.won ? completeCareerEvent(career, careerEventId) : { progress: career, award: undefined };
+      const mask = objectives(careerEvents[careerEventId], race.tactic, race.playerScore - race.opponentScore);
+      const completion = race.won ? completeCareerEvent(career, careerEventId, mask, race.objectives === undefined) : { progress: career, award: undefined };
       career = completion.progress;
       return { ...race, careerEventId, ...(completion.award ? { careerAward: completion.award } : {}) };
     });
@@ -381,9 +390,9 @@ export function readSave(
       timing: value.version === 1 ? createTiming() : recoverTiming(value.timing, now, clockStartedAt),
       career,
       races,
-      upgrades: value.version === saveVersion ? value.upgrades : [],
+      upgrades: (value.version === 3 || value.version === saveVersion) ? value.upgrades : [],
       pendingRace: value.pendingRace ? races.at(-1) ?? null : null,
-      pendingUpgrade: value.version === saveVersion && value.pendingUpgrade ? value.upgrades.at(-1) ?? null : null,
+      pendingUpgrade: (value.version === 3 || value.version === saveVersion) && value.pendingUpgrade ? value.upgrades.at(-1) ?? null : null,
     };
   } catch {
     return createGame();

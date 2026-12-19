@@ -1,3 +1,4 @@
+import { allCars } from '../game/career';
 import { cars, rarities, type Car } from '../game/config';
 import type { GameState, OwnedCar } from '../game/save';
 import { quoteUpgrade, upgradeValues, type UpgradeResult, type UpgradeSelection } from '../game/upgrader';
@@ -5,7 +6,7 @@ import { runForegroundAnimation } from './animation-clock';
 import { carImage, carStyle, escapeHtml, icon, money, rarityBadge } from './components';
 
 export const upgradeGaragePageSize = 12;
-const carById = new Map(cars.map((car) => [car.id, car]));
+const carById = new Map(allCars.map((car) => [car.id, car]));
 const chanceText = (bps: number) => `${(bps / 100).toFixed(2)}%`;
 
 function slot(side: 'source' | 'target', car: Car | undefined, count = 0) {

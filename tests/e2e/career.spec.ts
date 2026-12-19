@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cars } from '../../src/game/config';
 import { simulateRace } from '../../src/game/race';
-import { storageKey } from '../../src/game/save';
+import { leagues } from '../../src/game/career';
+import { createGame, finishRace, startCareerRace, storageKey } from '../../src/game/save';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -32,21 +33,24 @@ test('career opens with only Rookie unlocked and free races still available', as
   await page.getByRole('button', { name: 'Career', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Career', exact: true })).toBeVisible();
   const leagues = page.getByTestId('career-league');
-  await expect(leagues).toHaveCount(4);
+  await expect(leagues).toHaveCount(6);
   await expect(page.getByTestId('career-current-league')).toHaveText('Rookie League');
   const eventHeights = await page.locator('.career-event').evaluateAll((buttons) =>
     buttons.map((button) => button.getBoundingClientRect().height),
   );
-  expect(eventHeights).toHaveLength(8);
+  expect(eventHeights).toHaveLength(9);
   expect(Math.max(...eventHeights)).toBeLessThan(105);
-  await expect(leagues.filter({ hasText: 'Street League' }).getByRole('button', { name: 'Neon Straight' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Dockside Duel/ })).toBeDisabled();
+  await leagues.filter({ hasText: 'Street League' }).click();
+  await expect(page.getByRole('button', { name: 'Neon Straight' })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(leagues.filter({ hasText: 'Elite League' })).toContainText('Locked');
   await page.getByRole('button', { name: 'Races', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Race Control' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Drag Race' })).toBeVisible();
 });
 
-test('promotion and its award survive reload without awarding the badge twice', async ({ page }) => {
+test('two opening wins survive reload without skipping the boss', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const award = page.getByTestId('career-award');
   const wallet = page.getByTestId('coin-balance');
@@ -65,33 +69,45 @@ test('promotion and its award survive reload without awarding the badge twice', 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(wallet).toHaveText('250');
   await expect(award).toHaveCount(0);
+  await button('Next · Foundry Loop').click();
+  await expect(page.getByRole('heading', { name: 'Foundry Loop' })).toBeVisible();
+  await winNextRace(page);
+  await expect(award).toHaveCount(0);
+  await expect(wallet).toHaveText('440');
+  await page.reload();
   await button('Back to Career').click();
-  await expect(button('Neon Straight')).toBeDisabled();
+  await expect(page.getByTestId('career-current-league')).toHaveText('Rookie League');
+  await expect(page.getByRole('button', { name: /Dockside Duel/ })).toBeDisabled();
+});
 
-  await button('Foundry Loop').click();
+test('a boss awards one locked edition across a reload and replay', async ({ page }) => {
+  let game = { ...createGame(), garage: [{ id: 'car-1', carId: 'thalven-gt', locked: false }],
+    selectedId: 'car-1', progress: { casesOpened: 1, racesCompleted: 0 } };
+  for (const id of leagues.rookie.eventIds.slice(0, -1)) {
+    game = finishRace(startCareerRace(game, id, 'Balanced', 120)) as typeof game;
+  }
+  await page.addInitScript(({key, save}) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, save);
+  }, {key: storageKey, save: JSON.stringify(game)});
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const award = page.getByTestId('career-award');
+  await page.goto('./');
+  await button('Career').click();
+  await page.getByRole('button', { name: /Dockside Duel/ }).click();
   await winNextRace(page);
   await expect(award).toContainText('Rookie Crest');
   await expect(award).toContainText('Street League');
-  await expect(wallet).toHaveText('440');
-
   await page.reload();
-  await expect(award).toContainText('Rookie Crest');
-  await expect(wallet).toHaveText('440');
+  await expect(award).toContainText('Dockside');
   await button('Race Again').click();
-  await expect(page.getByRole('heading', { name: 'Foundry Loop', exact: true })).toBeVisible();
   await winNextRace(page);
   await expect(award).toHaveCount(0);
-  await expect(wallet).toHaveText('488');
-  await button('Race Again').click();
-  await winNextRace(page);
-  await expect(wallet).toHaveText('488');
-
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), storageKey);
+  expect(saved.garage).toHaveLength(2);
+  expect(saved.garage[1]).toMatchObject({ carId: 'edition-rookie', locked: true });
   await button('Back to Career').click();
-  await page.reload();
-  await button('Career').click();
   await expect(page.getByTestId('career-current-league')).toHaveText('Street League');
   await expect(button('Neon Straight')).toBeEnabled();
-  await expect(button('Apex Sprint')).toBeDisabled();
   await expect(page.locator('[data-league-id="rookie"]')).toContainText('Completed');
 });
 
@@ -125,7 +141,7 @@ test('a saved Alpha 0.2 wallet, garage and promotion migrate without a second aw
   await button('Junkyard Case').click();
   await expect(button('Open Free Case')).toBeEnabled();
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), storageKey);
-  expect(saved.version).toBe(3);
+  expect(saved.version).toBe(4);
   expect(saved.career.completed).toEqual(['depot-sprint', 'foundry-loop']);
   expect(saved.races.map(({ reward }: { reward: number }) => reward)).toEqual([100, 100]);
 });

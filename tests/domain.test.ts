@@ -245,8 +245,8 @@ describe('garage', () => {
 
 describe('races', () => {
   it('matches the previewed opponent in all four disciplines at the same seed', () => {
-    expect(Object.keys(events)).toEqual(['drag', 'circuit', 'wet-circuit', 'endurance']);
-    for (const eventId of ['drag', 'circuit', 'wet-circuit', 'endurance'] as const) {
+    expect(Object.keys(events)).toEqual(['drag', 'circuit', 'wet-circuit', 'highway', 'street', 'endurance']);
+    for (const eventId of ['drag', 'circuit', 'wet-circuit', 'highway', 'street', 'endurance'] as const) {
       for (const car of cars) {
         for (const seed of [0, 41, 120, 193]) {
           const rival = previewRaceOpponent(eventId, car, seed);
@@ -280,7 +280,7 @@ describe('races', () => {
   });
 
   it('records a monotonic, faithful finish and allows real lead changes in each discipline', () => {
-    for (const eventId of ['drag', 'circuit', 'wet-circuit', 'endurance'] as const) {
+    for (const eventId of ['drag', 'circuit', 'wet-circuit', 'highway', 'street', 'endurance'] as const) {
       let sawOvertake = false;
       for (let seed = 0; seed < 64; seed++) {
         const player = cars[seed % cars.length];
@@ -336,7 +336,10 @@ describe('races', () => {
 
   it('preserves scores and outcomes from Alpha 0.3 for every career event', () => {
     const hash = createHash('sha256');
-    for (const event of Object.values(careerEvents)) {
+    const original = ['depot-sprint', 'foundry-loop', 'neon-straight', 'harbor-loop',
+      'apex-sprint', 'ridge-circuit', 'crown-sprint', 'summit-circuit'];
+    for (const id of original) {
+      const event = careerEvents[id];
       const rival = {
         opponent: cars.find((car) => car.id === event.rivalCarId)!,
         name: event.rivalName, paceRatio: event.paceRatio, volatility: event.rivalVolatility,

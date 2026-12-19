@@ -1,6 +1,6 @@
-import { careerEvents, type CareerEventId } from '../src/game/career';
+import { allCars as cars, canEnter, careerEvents, type CareerEventId } from '../src/game/career';
 import { caseIds, casePool, cases, type CaseId } from '../src/game/cases';
-import { cars, rarities, tactics, type Car, type Tactic } from '../src/game/config';
+import { rarities, tactics, type Car, type Tactic } from '../src/game/config';
 import { createRandom } from '../src/game/random';
 import { simulateRace } from '../src/game/race';
 import {
@@ -70,7 +70,7 @@ function bestEntry(state: GameState, now: number, matchups: Map<string, Matchup>
   const payingReplays: Entry[] = [];
   const garage = distinctGarage(state);
   for (const event of careerIds) {
-    if (!state.career.unlocked.includes(careerEvents[event].leagueId)) continue;
+    if (!canEnter(state.career, careerEvents[event])) continue;
     const preview = raceRewardPreview(state, event, now);
     for (const owned of garage) {
       const matchup = matchups.get(owned.carId + '/' + event)!;
@@ -86,7 +86,7 @@ function bestEntry(state: GameState, now: number, matchups: Map<string, Matchup>
     // Deliberately enter the hardest available race in the starter on nine of ten attempts.
     if (state.progress.racesCompleted % 10 !== 9) {
       const owned = state.garage[0];
-      const event = careerIds.filter((id) => state.career.unlocked.includes(careerEvents[id].leagueId))
+      const event = careerIds.filter((id) => canEnter(state.career, careerEvents[id]))
         .reduce((hardest, id) => matchups.get(owned.carId + '/' + id)!.winRate < matchups.get(owned.carId + '/' + hardest)!.winRate ? id : hardest);
       return { owned, event, tactic: 'Safe', winRate: 0, value: 0 };
     }
@@ -107,7 +107,7 @@ function bestEntry(state: GameState, now: number, matchups: Map<string, Matchup>
 function upgrade(state: GameState, matchups: Map<string, Matchup>, purchases: ReadonlyMap<CaseId, number>): CaseId | undefined {
   const garage = distinctGarage(state);
   const blocked = careerIds.filter((id) =>
-    state.career.unlocked.includes(careerEvents[id].leagueId) && !state.career.completed.includes(id)
+    canEnter(state.career, careerEvents[id]) && !state.career.completed.includes(id)
     && garage.every((car) => matchups.get(car.carId + '/' + id)!.winRate < 0.05));
   if (!blocked.length) return undefined;
   const opportunities = paidCases.filter((id) => state.coins >= cases[id].price).map((id) => {

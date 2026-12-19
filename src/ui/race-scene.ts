@@ -17,7 +17,7 @@ const { countdown, finishHold } = raceSceneTiming;
 const playerColor = '#cbf96e';
 const rivalColor = '#a8c0ff';
 const TAU = 2 * Math.PI;
-const shiftTimes = [.14, .29, .53, .76];
+const autoShiftTimes = [.14, .29, .53, .76];
 
 interface Track {
   duration: number;
@@ -36,6 +36,8 @@ const tracks: Record<EventId, Track> = {
   drag: { duration: 8_900, sky: '#140d25', glow: '#483047', landscape: '#171324', asphalt: '#191b27', shoulder: '#302431', curb: '#ff6b8c', lights: '#fbb5a8', curve: 0, rhythm: 1 },
   circuit: { duration: 11_800, sky: '#15172a', glow: '#5c3b39', landscape: '#21202a', asphalt: '#24262f', shoulder: '#282d2b', curb: '#ed6860', lights: '#ffd5a1', curve: .095, rhythm: 1.55 },
   'wet-circuit': { duration: 13_000, sky: '#0b172a', glow: '#254758', landscape: '#182d3b', asphalt: '#233444', shoulder: '#182c39', curb: '#5fb0ce', lights: '#a6e7ff', curve: .095, rhythm: 1.35 },
+  highway: { duration: 10_400, sky: '#221633', glow: '#b95544', landscape: '#482f3f', asphalt: '#28212b', shoulder: '#282331', curb: '#ffd068', lights: '#ffcb82', curve: .015, rhythm: .8 },
+  street: { duration: 12_500, sky: '#0c1029', glow: '#513c93', landscape: '#221938', asphalt: '#221d31', shoulder: '#251835', curb: '#a986fc', lights: '#5bf3ef', curve: .088, rhythm: 2.4 },
   endurance: { duration: 16_500, sky: '#101d2b', glow: '#334b54', landscape: '#172e36', asphalt: '#252a30', shoulder: '#283537', curb: '#d7b873', lights: '#ffdd9a', curve: .057, rhythm: .78 },
 };
 
@@ -398,6 +400,7 @@ export function playRaceScene(root: HTMLElement, race: RaceResult, done: () => v
   let stage = '';
   let previousLeader: Side | undefined;
   let lastPass = -1_000;
+  const shiftTimes = race.shifts?.map((rpm, i) => (i + rpm) / 3.5) ?? autoShiftTimes;
   let nextShift = 0;
   let lastPaceProgress = 0;
   let enginePace = 0;

@@ -1,18 +1,19 @@
+import { allCars } from '../game/career';
 import '../racing.css';
 import {
-  cars, classes, events, rarities, tactics, tacticVolatility,
+  classes, events, rarities, tactics, tacticVolatility,
   type Car, type EventId, type Tactic,
 } from '../game/config';
 import { caseIds, casePool, casePrice, cases, type CaseId } from '../game/cases';
-import { careerEvents, leagues, type CareerEvent, type CareerEventId, type CareerProgress } from '../game/career';
+import { nextCompetition, starCount, careerEvents, leagues, type CareerEvent, type CareerEventId, type CareerProgress } from '../game/career';
 import { economy, gameClockNow } from '../game/economy';
-import { previewRaceOpponent, raceRatings } from '../game/race';
+import { shiftBonus, previewRaceOpponent, raceRatings } from '../game/race';
 import { raceRewardPreview, type GameState } from '../game/save';
 import { careerAward } from './career';
 import { carCard, carImage, carStyle, carStats, escapeHtml, icon, money, oddsTable, pageHeading, rarityBadge, statEntries } from './components';
 import { raceSceneMarkup } from './race-scene';
 
-export const carsById = new Map(cars.map((car) => [car.id, car]));
+export const carsById = new Map(allCars.map((car) => [car.id, car]));
 
 const caseArtwork = {
   junkyard: { badge: 'garage', featuredCarId: 'bravik-110' },
@@ -237,7 +238,7 @@ function raceStatComparison(player: Car, rival: Car, eventId: EventId, tactic: T
 }
 
 export function raceSetupScreen(
-  game: GameState, eventId: EventId, tactic: Tactic, competition?: CareerEvent, now = gameClockNow(), freeRaceSeed = 0,
+  game: GameState, eventId: EventId, tactic: Tactic, competition?: CareerEvent, now = gameClockNow(), freeRaceSeed = 0, manual = false,
 ) {
   const selected = game.garage.find((car) => car.id === game.selectedId);
   const car = selected && carsById.get(selected.carId);
@@ -279,6 +280,9 @@ export function raceSetupScreen(
         <div class="race-tactic-group" role="group" aria-label="Choose a tactic">${tactics.map((entry) => `<button class="race-tactic" type="button"
           data-action="tactic" data-id="${entry}" aria-label="${entry}" aria-pressed="${entry === tactic}">
           <strong>${entry}</strong><small>${tacticDescriptions[entry]} Up to ±${tacticVolatility[entry] * 100}% race-day variation.</small></button>`).join('')}</div>
+        ${competition ? `<p>${objectiveList(competition, game.career)}</p>` : ''}
+        ${eventId === 'drag' ? `<button class="button button-secondary" data-action="transmission" aria-pressed="${manual}">Gearbox · ${manual ? 'Manual' : 'Automatic'}</button>
+          <small>Manual · Tap or press Space at 72–90% RPM for +1 per shift. Misses cost 1 point.</small>` : ''}
         <div class="race-payout">
           <dl>
             ${reward.firstWin ? `<div><dt>First win</dt><dd>+${money(reward.firstWin)} coins</dd></div>` : ''}
@@ -340,7 +344,7 @@ export function caseResultScreen(game: GameState, car: Car, caseId: CaseId) {
 type Race = NonNullable<GameState['pendingRace']>;
 
 export function raceAnimationScreen(race: Race, player: Car, opponent: Car) {
-  const competition = race.careerEventId && careerEvents[race.careerEventId];
+  const competition = race.careerEventId ? careerEvents[race.careerEventId] : undefined;
   const event = events[race.eventId];
   return `<section class="race-animation-screen race-live-screen" aria-labelledby="screen-title">
     <header class="race-live-heading">
@@ -377,15 +381,22 @@ function raceBreakdown(race: Race): string {
     <div><dt>Race-day swing</dt><dd>${signedScore(raceDayGap)}</dd><small>Difference in race-day variation between both cars.</small></div>
   </dl>`;
 }
+function objectiveList(event: CareerEvent, progress: CareerProgress) {
+  const mask = progress.stars[event.id] ?? 0;
+  return ['Win', 'Win with ' + event.tactic, 'Win by 1+ point']
+    .map((label, index) => ((mask & (1 << index)) ? '★ ' : '☆ ') + label).join('　');
+}
+
 function raceCareerProgress(competition: CareerEvent, progress: CareerProgress): string {
   const league = leagues[competition.leagueId];
   const won = league.eventIds.filter((id) => progress.completed.includes(id)).length;
-  return `<p class="race-career-progress">Career progress <strong>${escapeHtml(league.name)} · ${won}/${league.eventIds.length} wins</strong></p>`;
+  return `<p class="race-career-progress">Career progress <strong>${escapeHtml(league.name)} · ${won}/${league.eventIds.length} wins · ★ ${starCount(progress.stars[competition.id])}/3</strong><br>${objectiveList(competition, progress)}</p>`;
 }
 
 export function raceResultScreen(race: Race, player: Car, opponent: Car, career?: CareerProgress) {
   const competition = race.careerEventId ? careerEvents[race.careerEventId] : undefined;
   const event = events[race.eventId];
+  const next = competition && career && race.won && nextCompetition(career, competition);
   const eventName = competition ? `${competition.name} · ${event.name}` : event.name;
   const coinLabel = race.rewardReason === 'cooldown' ? 'The shared reward cooldown was active at the start.'
     : race.rewardReason === 'loss' ? 'Losses do not pay coins.' : '';
@@ -398,7 +409,8 @@ export function raceResultScreen(race: Race, player: Car, opponent: Car, career?
         <div><h2>${race.won ? 'Victory' : 'Defeat'}</h2><p class="race-result-margin">${margin}</p></div>
         <span class="reward-badge${race.reward ? '' : ' reward-badge-empty'}">${icon('coin')} +${money(race.reward)} coins</span>
       </div>
-      ${race.careerAward ? careerAward(race.careerAward) : ''}
+      ${race.careerAward ? careerAward(race.careerAward, Boolean(race.prizeId)) : ''}
+      ${race.shifts ? `<p>Manual · ${race.shifts.map(value => Math.round(value * 100) + '%').join(' / ')} · ${signedScore(shiftBonus(race.shifts))} points</p>` : ''}
       ${competition && career ? raceCareerProgress(competition, career) : ''}
       <div class="race-portraits">
         ${racePortrait(player, 'Your car', 'player', race.playerScore)}
@@ -411,7 +423,8 @@ export function raceResultScreen(race: Race, player: Car, opponent: Car, career?
       </section>
       ${coinLabel ? `<p class="race-result-reward-note">${coinLabel}</p>` : ''}
       <div class="button-row">
-        <button type="button" class="button button-primary" data-action="race-again">Race Again</button>
+        ${next ? `<button type="button" class="button button-primary" data-action="career-next" data-id="${next}">Next · ${careerEvents[next].name}</button>` : ''}
+        <button type="button" class="button ${next ? 'button-secondary' : 'button-primary'}" data-action="race-again">Race Again</button>
         ${competition ? '<button type="button" class="button button-secondary" data-action="race-career">Back to Career</button>' : ''}
         <button type="button" class="button button-secondary" data-action="race-cases">Go to Cases</button>
         <button type="button" class="button button-secondary" data-action="race-garage">Go to Garage</button>

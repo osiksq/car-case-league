@@ -38,6 +38,9 @@ export interface RaceResult {
   breakdown?: RaceBreakdown;
   careerEventId?: CareerEventId;
   careerAward?: LeagueId;
+  objectives?: number;
+  shifts?: number[];
+  prizeId?: string;
 }
 
 interface CareerRival {
@@ -110,6 +113,8 @@ const wetCurves = { speed: 6, acceleration: 6, handling: 63, reliability: 25 };
 const stint = { speed: 15, acceleration: 8, handling: 12, reliability: 65 };
 
 const sectors: Record<EventId, readonly CarStats[]> = {
+  highway: [launch, straight, straight, straight, curves, straight, straight, straight],
+  street: [launch, curves, straight, launch, curves, launch, curves, straight],
   drag: [launch, launch, launch, straight, straight, straight, straight],
   circuit: [launch, straight, curves, curves, straight, curves, straight],
   'wet-circuit': [launch, wetCurves, wetCurves, straight, wetCurves, wetCurves, straight, wetCurves],
@@ -140,28 +145,37 @@ function buildPhases(
   return playerSplits.map((progress, index) => ({ player: progress, opponent: opponentSplits[index] }));
 }
 
+export function shiftBonus(shifts: number[]) {
+  if (shifts.length !== 3 || shifts.some(value => !Number.isFinite(value) || value < 0 || value > 1)) {
+    throw new Error('Invalid gear changes.');
+  }
+  return shifts.reduce((sum, value) => sum + (value >= .72 && value <= .9 ? 1 : -1), 0);
+}
+
 export function simulateRace(
-  id: string, eventId: EventId, tactic: Tactic, player: Car, seed?: number, careerRival?: CareerRival,
+  id: string, eventId: EventId, tactic: Tactic, player: Car, seed?: number, careerRival?: CareerRival, shifts?: number[],
 ): Omit<RaceResult, 'reward' | 'rewardReason'> {
   const random = createRandom(seed);
   const { weights, rivalVolatility } = events[eventId];
   const opponent = careerRival?.opponent ?? pickOpponent(player, weights, random);
   const ratings = raceRatings(eventId, player, opponent, tactic, careerRival?.paceRatio);
   const variation = (volatility: number) => 1 + (2 * random() - 1) * volatility;
-  const playerScore = roundScore(ratings.playerTactical * variation(tacticVolatility[tactic]));
+  if (shifts && eventId !== 'drag') throw new Error('Manual shifts require Drag Race.');
+  const bonus = shifts ? shiftBonus(shifts) : 0;
+  const playerScore = roundScore(ratings.playerTactical * variation(tacticVolatility[tactic]) + bonus);
   const opponentScore = roundScore(ratings.rivalPace * variation(careerRival?.volatility ?? rivalVolatility ?? tacticVolatility.Balanced));
   const tied = playerScore === opponentScore;
   const won = tied ? random() < 0.5 : playerScore > opponentScore;
   const breakdown: RaceBreakdown = {
     stats: ratings.stats,
     tacticDelta: ratings.tacticDelta,
-    playerVariation: playerScore - ratings.playerTactical,
+    playerVariation: playerScore - ratings.playerTactical - bonus,
     rivalPaceDelta: ratings.rivalPaceDelta,
     rivalVariation: opponentScore - ratings.rivalPace,
   };
 
   return {
-    id, eventId, tactic,
+    id, eventId, tactic, ...(shifts ? { shifts: [...shifts] } : {}),
     playerCarId: player.id,
     opponentCarId: opponent.id,
     won,

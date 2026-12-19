@@ -1,8 +1,9 @@
 import './style.css';
 import './career.css';
+import { manualDrag } from './ui/manual';
 import './audio-panel.css';
 import './upgrader.css';
-import { careerEvents, type CareerEventId } from './game/career';
+import { canEnter, leagueIds, type LeagueId, careerEvents, type CareerEventId } from './game/career';
 import { buildCaseReel, caseIds, casePrice, type CaseId } from './game/cases';
 import { events, rarities, tactics, type EventId, type Tactic } from './game/config';
 import { gameClockNow } from './game/economy';
@@ -43,6 +44,8 @@ const defaultFilters: GarageFilters = { sort: 'recent', rarity: '', carClass: ''
 let game = createGame();
 let screen: Screen = 'cases';
 let selectedCase: CaseId | null = null;
+let selectedLeague: LeagueId | undefined;
+let manual = false;
 let careerEntry: CareerEventId | null = null;
 let caseReel: ReturnType<typeof buildCaseReel> | null = null;
 let eventId: EventId = 'drag';
@@ -149,12 +152,12 @@ function gameScreen() {
   }
   switch (screen) {
     case 'garage': return garageScreen(game, filters);
-    case 'races': return raceSetupScreen(game, eventId, tactic, undefined, gameClockNow(), freeRaceSeed);
+    case 'races': return raceSetupScreen(game, eventId, tactic, undefined, gameClockNow(), freeRaceSeed, manual);
     case 'career': {
       const entry = careerEntry ? careerEvents[careerEntry] : undefined;
       return entry && game.career.unlocked.includes(entry.leagueId)
-        ? raceSetupScreen(game, entry.eventId, tactic, entry)
-        : careerScreen(game);
+        ? raceSetupScreen(game, entry.eventId, tactic, entry, gameClockNow(), 0, manual)
+        : careerScreen(game, selectedLeague);
     }
     case 'cases': {
       const unlimited = hasUnlimitedCoins();
@@ -293,7 +296,7 @@ function playRaceResult() {
   if (race) audio.play({
     outcome: race.won ? 'victory' : 'defeat',
     coins: race.reward > 0,
-    league: Boolean(race.careerAward && race.careerAward !== 'elite'),
+    league: Boolean(race.careerAward && race.careerAward !== 'legend'),
   });
 }
 
@@ -396,7 +399,14 @@ function beginCase() {
   });
 }
 
-function beginRace() {
+function beginRace(shifts?: number[]) {
+  const track = screen === 'career' && careerEntry ? careerEvents[careerEntry].eventId : eventId;
+  if (manual && track === 'drag' && !shifts) {
+    const owned = game.garage.find(item => item.id === game.selectedId);
+    const car = owned && carsById.get(owned.carId);
+    if (car) stopAnimation = manualDrag(car, audio.race(car), beginRace);
+    return;
+  }
   const selectedId = game.selectedId;
   const completed = game.progress.racesCompleted;
   const competition = screen === 'career' ? careerEntry : null;
@@ -405,7 +415,8 @@ function beginRace() {
     if (selectedId !== latest.selectedId || completed !== latest.progress.racesCompleted) {
       throw new Error('Progress changed in another tab. Review your race entry.');
     }
-    return competition ? startCareerRace(latest, competition, tactic) : startRace(latest, eventId, tactic, seed);
+    return competition ? startCareerRace(latest, competition, tactic, undefined, gameClockNow(), shifts)
+      : startRace(latest, eventId, tactic, seed, gameClockNow(), shifts);
   }, () => {
     if (!competition) freeRaceSeed = nextRaceSeed();
     animation = reducedMotion() ? null : 'race';
@@ -421,7 +432,7 @@ function upgradeSourceRarity(id: string | undefined) {
 function isUpgradeTarget(id: string, sourceId: string | undefined) {
   const rarity = upgradeSourceRarity(sourceId);
   return rarity !== undefined && rarities[rarities.indexOf(rarity) + 1] === carsById.get(id)?.rarity
-    && carsById.has(id);
+    && carsById.has(id) && !id.startsWith('edition-');
 }
 
 function chooseUpgradeSource(id: string) {
@@ -568,15 +579,26 @@ function handleAction(button: HTMLButtonElement) {
       break;
     case 'upg-start': beginUpgrade(); break;
     case 'upg-continue': dismissResult('upgrader'); break;
+    case 'transmission':
+      manual = !manual;
+      render({ action });
+      break;
+    case 'league':
+      if (leagueIds.includes(id as LeagueId)) {
+        selectedLeague = id as LeagueId;
+        render({ action, id });
+      }
+      break;
     case 'nav-career':
     case 'race-career':
+      if ((!careerEntry && !game.pendingRace) || game.pendingRace?.prizeId) selectedLeague = undefined;
       careerEntry = null;
       changeScreen('career');
       break;
     case 'career-event': {
       if (!id || !Object.hasOwn(careerEvents, id)) break;
       const entry = careerEvents[id as CareerEventId];
-      if (!game.career.unlocked.includes(entry.leagueId)) break;
+      if (!canEnter(game.career, entry)) break;
       careerEntry = entry.id;
       changeScreen('career');
       break;
@@ -609,6 +631,13 @@ function handleAction(button: HTMLButtonElement) {
     case 'sell-case': dismissResult('cases', 'sell'); break;
     case 'garage-case':
     case 'race-garage': dismissResult('garage'); break;
+    case 'career-next':
+      if (id && Object.hasOwn(careerEvents, id) && canEnter(game.career, careerEvents[id])) {
+        careerEntry = id;
+        selectedLeague = careerEvents[id].leagueId;
+        dismissResult('career');
+      }
+      break;
     case 'race-again': {
       const race = game.pendingRace;
       if (race?.careerEventId) {
