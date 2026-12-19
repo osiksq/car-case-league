@@ -1,6 +1,6 @@
 # Car Case League — Game Design Document
 
-- **Version:** Alpha 0.4 · Collection and Case Audio Update
+- **Version:** Alpha 0.5 · Upgrader Update
 - **Platform:** Desktop and mobile web
 - **Audience:** Casual browser players · English interface
 
@@ -48,6 +48,14 @@ Alpha offers eight cases. Every case has a separate vehicle pool. Roll for rarit
 Select and persist the reward before constructing the horizontal reel. Visual cards come from allowed tiers, favor common outcomes, and keep the rarest filler tiers away from the final marker. Skip reveals the same result immediately. The result offers Keep, Sell, and Go to Garage. Sale uses the garage's protection rules. The case soundtrack uses layered licensed recordings for selection, opening, reel movement and settling, and a distinct reveal for each rarity. The existing effects and master controls apply to case audio.
 
 The starting wallet holds 60 coins. Race entry is free. Race payouts and the shared reward cooldown are described in the [Alpha 0.3 economy notes](docs/economy-alpha-0.3.md). Local development can waive the price of any case with Infinite Money.
+
+### 3.1 Upgrader
+
+Select an unlocked owned car and a specific target from the next rarity. A chance upgrade consumes one car on either outcome. A guaranteed exchange consumes a group of unlocked cars of the same rarity. Both require at least one other car to remain in the garage. All inputs and rewards are fictional in-game vehicles. Neither operation changes the coin wallet.
+
+Show upgrade values, resale values, the value ratio and exact chance before confirmation. Upgrade values use a separate tier scale. The provisional numbers and Junkyard farming impact are in the [Alpha 0.5 balance report](docs/upgrader-alpha-0.5.md).
+
+Apply consumption, ownership and the history record in one saved transaction before the reveal. Reload restores the committed result. For chance upgrades the pointer lands at the saved roll on the same scale as the success arc. Guaranteed exchanges show a completion sweep. Reduced Motion skips both sequences.
 
 ## 4. Races
 

@@ -475,7 +475,9 @@ describe('versioned progress', () => {
     };
     storage.setItem(storageKey, JSON.stringify(previous));
     const restored = readSave(storage);
-    expect(restored).toEqual({ ...previous, version: 2, timing: createGame().timing });
+    expect(restored).toEqual({
+      ...previous, version: createGame().version, timing: createGame().timing, upgrades: [], pendingUpgrade: null,
+    });
     expect(finishCase(restored, 'keep').garage).toEqual(previous.garage);
   });
 
@@ -527,7 +529,7 @@ describe('versioned progress', () => {
 
   it('does not overwrite a save from a newer game version', () => {
     const storage = memoryStorage();
-    const raw = JSON.stringify({ ...starter(), version: 3 });
+    const raw = JSON.stringify({ ...starter(), version: createGame().version + 1 });
     storage.setItem(storageKey, raw);
     expect(readSave(storage)).toEqual(createGame());
     expect(() => writeSave(storage, createGame())).toThrow(/newer version/i);

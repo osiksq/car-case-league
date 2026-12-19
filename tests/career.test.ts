@@ -220,7 +220,7 @@ describe('career snapshots', () => {
     const race = { ...legacy.pendingRace, reward: 60, rewardReason: undefined };
     const oldSave = { ...legacy, version: 1, coins: 120, pendingRace: race, races: [race] };
     storage.write(oldSave);
-    expect(readSave(storage)).toEqual({ ...oldSave, version: 2, career: createCareerProgress(), timing: createGame().timing });
+    expect(readSave(storage)).toEqual({ ...oldSave, version: createGame().version, career: createCareerProgress(), timing: createGame().timing });
   });
 
   it('restores a promotion, wallet, and pending result together and never reissues the badge', () => {

@@ -6,11 +6,12 @@ import {
 import { casePrice, cases, drawCaseReward, type CaseId } from './cases';
 import { cooldownRemainingMs, economy, gameClockNow, gameClockStartedAt } from './economy';
 import { simulateRace, type RacePhase, type RaceResult } from './race';
+import { quoteUpgrade, rollUpgrade, type UpgradeResult, type UpgradeSelection } from './upgrader';
 
 export type { RaceResult } from './race';
 
 export const storageKey = 'car-case-league.save';
-const saveVersion = 2;
+const saveVersion = 3;
 const carById = new Map(cars.map((car) => [car.id, car]));
 
 export interface OwnedCar {
@@ -33,9 +34,11 @@ export interface GameState {
   career: CareerProgress;
   timing: EconomyTiming;
   races: RaceResult[];
+  upgrades: UpgradeResult[];
   pendingCase: string | null;
   pendingCaseType?: CaseId;
   pendingRace: RaceResult | null;
+  pendingUpgrade: UpgradeResult | null;
 }
 
 function createTiming(): EconomyTiming {
@@ -52,13 +55,16 @@ export function createGame(): GameState {
     career: createCareerProgress(),
     timing: createTiming(),
     races: [],
+    upgrades: [],
     pendingCase: null,
     pendingRace: null,
+    pendingUpgrade: null,
   };
 }
 
 function requireIdle(state: GameState): void {
   if (state.pendingCase || state.pendingRace) throw new Error('Finish the current case or race first.');
+  if (state.pendingUpgrade) throw new Error('Finish the current upgrade first.');
 }
 
 function requireOwnedCar(state: GameState, id: string | null): OwnedCar {
@@ -94,6 +100,31 @@ export function finishCase(state: GameState, action: 'keep' | 'sell'): GameState
   const resolved = { ...state, pendingCase: null };
   delete resolved.pendingCaseType;
   return action === 'sell' ? sellCar(resolved, state.pendingCase) : resolved;
+}
+
+export function startUpgrade(state: GameState, selection: UpgradeSelection, seed?: number): GameState {
+  requireIdle(state);
+  const quote = quoteUpgrade(state.garage, selection);
+  if (!quote.valid || selection.targetId === null) throw new Error(quote.reason);
+
+  const sourceIds = new Set(selection.sourceIds);
+  const sourceCarIds = state.garage.filter(({ id }) => sourceIds.has(id)).map(({ carId }) => carId);
+  const garage = state.garage.filter(({ id }) => !sourceIds.has(id));
+  const selectedId = state.selectedId !== null && !sourceIds.has(state.selectedId) ? state.selectedId : garage[0].id;
+  const id = `upgrade-${state.upgrades.length + 1}`;
+  const rollBps = selection.mode === 'chance' ? rollUpgrade(seed) : null;
+  const success = rollBps === null || rollBps < quote.chanceBps;
+  const result: UpgradeResult = {
+    id, mode: selection.mode, sourceCarIds, targetId: selection.targetId, chanceBps: quote.chanceBps, rollBps, success,
+  };
+  if (success) garage.push({ id, carId: result.targetId, locked: false });
+
+  // The reveal only presents the committed history and inventory.
+  return { ...state, garage, selectedId, upgrades: [...state.upgrades, result], pendingUpgrade: result };
+}
+
+export function finishUpgrade(state: GameState): GameState {
+  return state.pendingUpgrade ? { ...state, pendingUpgrade: null } : state;
 }
 
 export function selectCar(state: GameState, id: string): GameState {
@@ -227,7 +258,7 @@ function isCarId(value: unknown): value is string {
 }
 
 function isOwnedCar(value: unknown): value is OwnedCar {
-  return isObject(value) && typeof value.id === 'string' && /^car-[1-9]\d*$/.test(value.id)
+  return isObject(value) && typeof value.id === 'string' && /^(car|upgrade)-[1-9]\d*$/.test(value.id)
     && isCarId(value.carId) && typeof value.locked === 'boolean';
 }
 
@@ -261,16 +292,40 @@ function hasValidCaseMetadata(value: Record<string, unknown>): boolean {
     && typeof value.pendingCaseType === 'string' && Object.hasOwn(cases, value.pendingCaseType));
 }
 
-type StoredGame = Omit<GameState, 'career' | 'version' | 'timing'> & { version: 1 | 2; timing?: unknown };
+function isUpgradeResult(value: unknown): value is UpgradeResult {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.success !== 'boolean' || !isCarId(value.targetId)
+    || !Array.isArray(value.sourceCarIds) || !value.sourceCarIds.length || !value.sourceCarIds.every(isCarId)) return false;
+  if (value.mode === 'trade') return value.sourceCarIds.length > 1 && value.rollBps === null && value.chanceBps === 10_000 && value.success;
+  return value.mode === 'chance' && value.sourceCarIds.length === 1
+    && isCount(value.chanceBps) && value.chanceBps > 0 && value.chanceBps < 10_000
+    && isCount(value.rollBps) && value.rollBps < 10_000 && value.success === (value.rollBps < value.chanceBps);
+}
+
+type StoredGame = Omit<GameState, 'career' | 'version' | 'timing' | 'upgrades' | 'pendingUpgrade'> & { timing?: unknown } & (
+  { version: 1 | 2 } | Pick<GameState, 'version' | 'upgrades' | 'pendingUpgrade'>
+);
 
 function isSave(value: unknown): value is StoredGame {
-  if (!isObject(value) || (value.version !== 1 && value.version !== saveVersion) || !isCount(value.coins)) return false;
+  if (!isObject(value) || (value.version !== 1 && value.version !== 2 && value.version !== saveVersion) || !isCount(value.coins)) return false;
   if (!isObject(value.progress) || !isCount(value.progress.casesOpened) || !isCount(value.progress.racesCompleted)) return false;
   if (!Array.isArray(value.garage) || !value.garage.every(isOwnedCar)) return false;
   if (!Array.isArray(value.races) || !value.races.every(isRaceResult)) return false;
   const garageIds = new Set(value.garage.map(({ id }) => id));
   const { casesOpened, racesCompleted } = value.progress;
-  if (garageIds.size !== value.garage.length || value.garage.some(({ id }) => Number(id.slice(4)) > casesOpened)) return false;
+  const upgrades: UpgradeResult[] = value.version === saveVersion && Array.isArray(value.upgrades) ? value.upgrades : [];
+  if (value.version === saveVersion && (!Array.isArray(value.upgrades)
+    || upgrades.some((result, index) => !isUpgradeResult(result) || result.id !== `upgrade-${index + 1}`))) return false;
+  if (garageIds.size !== value.garage.length || value.garage.some(({ id, carId }) => {
+    if (id.startsWith('car-')) return Number(id.slice(4)) > casesOpened;
+    const upgrade = upgrades[Number(id.slice('upgrade-'.length)) - 1];
+    return !upgrade?.success || upgrade.targetId !== carId;
+  })) return false;
+  if (value.version === saveVersion && value.pendingUpgrade !== null) {
+    const last = upgrades.at(-1);
+    if (!isObject(value.pendingUpgrade) || !last || value.pendingUpgrade.id !== last.id
+      || value.pendingCase !== null || value.pendingRace !== null
+      || (last.success && !garageIds.has(last.id))) return false;
+  }
   if (casesOpened > 0 && value.garage.length === 0) return false;
   if (value.garage.length ? typeof value.selectedId !== 'string' || !garageIds.has(value.selectedId) : value.selectedId !== null) return false;
   if (value.pendingCase !== null && (typeof value.pendingCase !== 'string' || !garageIds.has(value.pendingCase))) return false;
@@ -326,7 +381,9 @@ export function readSave(
       timing: value.version === 1 ? createTiming() : recoverTiming(value.timing, now, clockStartedAt),
       career,
       races,
+      upgrades: value.version === saveVersion ? value.upgrades : [],
       pendingRace: value.pendingRace ? races.at(-1) ?? null : null,
+      pendingUpgrade: value.version === saveVersion && value.pendingUpgrade ? value.upgrades.at(-1) ?? null : null,
     };
   } catch {
     return createGame();

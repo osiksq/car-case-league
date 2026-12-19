@@ -125,7 +125,7 @@ test('a saved Alpha 0.2 wallet, garage and promotion migrate without a second aw
   await button('Junkyard Case').click();
   await expect(button('Open Free Case')).toBeEnabled();
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), storageKey);
-  expect(saved.version).toBe(2);
+  expect(saved.version).toBe(3);
   expect(saved.career.completed).toEqual(['depot-sprint', 'foundry-loop']);
   expect(saved.races.map(({ reward }: { reward: number }) => reward)).toEqual([100, 100]);
 });
